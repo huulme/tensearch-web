@@ -1,11 +1,9 @@
-import { useLocation } from 'preact-iso';
 import { useState } from 'preact/hooks';
 import { SearchBar } from './SearchBar';
 import { Donate } from './Donate';
 import { Settings } from './Settings';
 
 export function Header() {
-	const { url } = useLocation();
 	const [donateOpen, setDonateOpen] = useState(false);
 	const [settingsOpen, setSettingsOpen] = useState(false);
 
