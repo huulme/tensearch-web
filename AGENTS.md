@@ -1,0 +1,104 @@
+# AGENTS.md
+
+Guidance and instructions for AI agents and automated contributors working on **tensearch**.
+
+---
+
+## 1. Project Overview
+
+**tensearch** is a fast, lightweight search engine and aggregator for Nintendo Switch games, TitleIDs, updates, DLCs, and download host sources.
+
+* **Repository:** `huulme/tensearch`
+* **Live Site:** https://tensear.ch
+* **Backend API:** `https://api.tensear.ch`
+
+---
+
+## 2. Tech Stack & Dependencies
+
+* **Framework:** Preact (v10) with TypeScript and JSX (`.tsx`).
+* **Routing:** `preact-iso` (`LocationProvider`, `Router`, `Route`, `useRoute`, `useLocation`).
+* **Styling:** Tailwind CSS v4 (`tailwindcss` and `@tailwindcss/vite`).
+* **Build System:** Vite v7.
+* **Package Manager:** npm.
+
+---
+
+## 3. Common Development Commands
+
+* `npm run dev`: Launch Vite local development server.
+* `npm run dev:host`: Launch Vite development server accessible across local network.
+* `npm run build`: Compile and bundle production assets to `dist/`.
+* `npm run preview`: Serve the production build locally for verification.
+
+Always run `npm run build` after making changes to ensure TypeScript compilation and Vite bundling succeed without errors.
+
+---
+
+## 4. Architecture & Directory Layout
+
+```
+tensearch/
+├── public/               # Static assets copied verbatim to dist root
+│   ├── favicon.svg
+│   └── llms.txt          # External LLM / web crawler summary (served at /llms.txt)
+├── src/
+│   ├── components/       # Reusable UI components
+│   │   ├── Donate.tsx    # Ko-fi donation modal
+│   │   ├── Footer.tsx    # App footer with repo links
+│   │   ├── Header.tsx    # Navigation bar and global action buttons
+│   │   ├── SearchBar.tsx # Input handling search queries
+│   │   └── Settings.tsx  # User settings dialog (in-progress)
+│   ├── pages/            # Routable page views
+│   │   ├── _404.tsx      # Fallback not found page
+│   │   ├── Game.tsx      # Detailed title view: base, updates & DLC links
+│   │   ├── Home.tsx      # Landing page with popular search suggestions
+│   │   └── Search.tsx    # Grid of matching game results
+│   ├── global.css        # Tailwind v4 import, custom @theme static colors, base layer
+│   └── index.tsx         # App root mounting and Preact-iso router setup
+├── index.html            # HTML entry point
+├── vite.config.ts        # Vite configuration (Tailwind + Preact plugins)
+└── package.json
+```
+
+---
+
+## 5. Coding Standards & Conventions
+
+### Preact, Not React
+* Always import hooks from `preact/hooks` (e.g. `useState`, `useEffect`), never `react`.
+* Use `preact-iso` primitives (`useRoute`, `useLocation`, `<Route path="..." component={...} />`) for navigation.
+
+### Theming & Tailwind CSS v4
+The application uses semantic CSS theme variables defined in `src/global.css`:
+* `canvas` / `bg-canvas`: Page background
+* `surface` / `bg-surface`: Cards, navigation containers, inputs, modals
+* `surface-hover`: Hovered state for surfaces
+* `line` / `border-line`: Standard border color
+* `line-strong` / `border-line-strong`: Hover/focus border color
+* `ink` / `text-ink`: Primary text color
+* `muted` / `text-muted`: Secondary/dimmed text color
+* `accent` / `bg-accent`: Primary interactive accent color
+* `accent-text` / `text-accent-text`: Accent color for text/hyperlinks
+* `on-accent` / `text-on-accent`: Text placed on top of an accent background
+* `overlay` / `bg-overlay`: Modal backdrop color
+
+Always use these semantic classes instead of arbitrary hardcoded hex or default Tailwind colors to maintain consistent light/dark theme adaptation.
+
+### Image Optimization & Proxying
+* External game icons and banners must be proxied via `wsrv.nl` with WebP compression:
+  * Icon: `https://wsrv.nl?url=${encodeURIComponent(iconUrl)}&output=webp&w=256` (or `512`)
+  * Banner: `https://wsrv.nl?url=${encodeURIComponent(bannerUrl)}&output=webp&w=1280`
+
+### External APIs
+1. **TitleDB Search:**
+   * Endpoint: `https://api.tensear.ch/titledb?query={query}`
+   * Returns: `{ results?: Array<{ name: string; publisher: string; id: string; titleId: string; iconUrl: string | null }> }`
+2. **Game Download Links:**
+   * Endpoint: `https://api.tensear.ch/search?titleid={titleId}`
+   * Returns: `{ titleId, query, iconUrl, bannerUrl, hosts: Record<string, HostSource> }`
+   * `HostSource` contains `base`, `update` (with optional `version` and `part` numbers), `dlc`, `notes`, and `error`.
+
+### Clean UI & State Handling
+* Ensure query cancellations on route change or unmount (`cancelled = true` inside `useEffect` cleanup).
+* Gracefully display loading, empty, and error states when communicating with remote APIs.
