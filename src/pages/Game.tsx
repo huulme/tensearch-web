@@ -1,5 +1,16 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useRoute } from 'preact-iso';
+import {
+	ArrowLeftIcon,
+	CheckIcon,
+	CopyIcon,
+	DownloadIcon,
+	ExternalIcon,
+	InfoIcon,
+	SearchIcon,
+	WarningIcon,
+} from '../components/Icons';
+import { Status, proxiedImage } from '../components/ui';
 
 type GameLink = {
 	url: string;
@@ -33,7 +44,7 @@ type ErrorResponse = {
 };
 
 const SUBSECTIONS = [
-	{ key: 'base', label: 'base' },
+	{ key: 'base', label: 'base game' },
 	{ key: 'update', label: 'update' },
 	{ key: 'dlc', label: 'dlc' },
 ] as const;
@@ -50,57 +61,35 @@ function countLinks(source: HostSource | null | undefined): number {
 	return linksOf(source, 'base').length + linksOf(source, 'update').length + linksOf(source, 'dlc').length;
 }
 
-type UpdateGroup = {
-	version: string | null;
-	links: GameLink[];
-};
-
-type PartGroup = {
-	part: number | null;
-	links: GameLink[];
-};
-
-function groupUpdates(links: GameLink[]): UpdateGroup[] {
-	const groups: UpdateGroup[] = [];
-	const byVersion = new Map<string | null, GameLink[]>();
-	for (const link of links) {
-		const key = link.version ?? null;
-		let group = byVersion.get(key);
-		if (!group) {
-			group = [];
-			byVersion.set(key, group);
-			groups.push({ version: key, links: group });
+/** Groups items by a key while preserving first-seen order. */
+function groupBy<T, K>(items: T[], keyOf: (item: T) => K): { key: K; items: T[] }[] {
+	const groups: { key: K; items: T[] }[] = [];
+	const index = new Map<K, T[]>();
+	for (const item of items) {
+		const key = keyOf(item);
+		let bucket = index.get(key);
+		if (!bucket) {
+			bucket = [];
+			index.set(key, bucket);
+			groups.push({ key, items: bucket });
 		}
-		group.push(link);
+		bucket.push(item);
 	}
 	return groups;
 }
 
-function groupParts(links: GameLink[]): PartGroup[] {
-	const groups: PartGroup[] = [];
-	const byPart = new Map<number | null, GameLink[]>();
-	for (const link of links) {
-		const key = link.part ?? null;
-		let group = byPart.get(key);
-		if (!group) {
-			group = [];
-			byPart.set(key, group);
-			groups.push({ part: key, links: group });
-		}
-		group.push(link);
-	}
-	return groups;
-}
-
-function needsPartGrouping(groups: PartGroup[]): boolean {
-	return groups.length > 1 || groups[0]?.part != null;
-}
-
-function notesOf(source: HostSource | null | undefined): string | null {
-	const notes = source?.notes;
-	if (typeof notes !== 'string') return null;
-	const trimmed = notes.trim();
+function textOf(value: unknown): string | null {
+	if (typeof value !== 'string') return null;
+	const trimmed = value.trim();
 	return trimmed || null;
+}
+
+function formatDate(value: unknown): string | null {
+	const text = textOf(value);
+	if (!text) return null;
+	const date = new Date(text);
+	if (Number.isNaN(date.getTime())) return null;
+	return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 export function Game() {
@@ -145,28 +134,28 @@ export function Game() {
 		};
 	}, [titleId]);
 
+	useEffect(() => {
+		if (data?.query) document.title = `${data.query} · tensearch`;
+		return () => {
+			document.title = 'tensearch';
+		};
+	}, [data?.query]);
+
 	if (!titleId) {
 		return (
-			<section class="m-10 text-center">
-				<p class="text-muted">no game selected. search for a game first.</p>
-			</section>
+			<Status icon={<SearchIcon class="size-7" />} title="no game selected">
+				search for a game first, then pick it from the results.
+			</Status>
 		);
 	}
 
-	if (loading) {
-		return (
-			<section class="m-10 text-center">
-				<p class="text-muted">loading links for {titleId}…</p>
-			</section>
-		);
-	}
+	if (loading) return <GameSkeleton titleId={titleId} />;
 
 	if (error) {
 		return (
-			<section class="m-10 text-center">
-				<h1 class="text-2xl font-bold">couldn't load {titleId}</h1>
-				<p class="text-muted mt-2">{error}</p>
-			</section>
+			<Status icon={<WarningIcon class="size-7" />} title={`couldn't load ${titleId}`}>
+				{error}
+			</Status>
 		);
 	}
 
@@ -175,179 +164,253 @@ export function Game() {
 	const hostEntries = Object.entries(data.hosts ?? {}).filter(
 		(entry): entry is [string, HostSource] => entry[1] != null && typeof entry[1] === 'object',
 	);
-	const totalLinks = hostEntries.reduce((sum, [, source]) => sum + countLinks(source), 0);
+	const available = hostEntries.filter(([, source]) => countLinks(source) > 0);
+	const unavailable = hostEntries.filter(([, source]) => countLinks(source) === 0);
+	const totalLinks = available.reduce((sum, [, source]) => sum + countLinks(source), 0);
 
 	return (
-		<section class="mt-6 w-full max-w-3xl px-4 pb-10">
-			<div class="overflow-hidden rounded-xl bg-surface border-2 border-line">
-				{data.bannerUrl && (
-					<img
-						src={`https://wsrv.nl?url=${encodeURIComponent(data.bannerUrl)}&output=webp&w=1280`}
-						alt=""
-						class="w-full max-h-60 object-cover border-b-2 border-line"
-					/>
-				)}
-				<div class="flex items-center gap-4 p-4">
-					{data.iconUrl && (
-						<img
-							src={`https://wsrv.nl?url=${encodeURIComponent(data.iconUrl)}&output=webp&w=256`}
-							alt={data.query}
-							class="size-20 rounded-lg border-2 border-line object-cover shrink-0"
-						/>
-					)}
-					<div class="min-w-0">
-						<h1 class="text-2xl font-bold truncate">{data.query}</h1>
-					</div>
-				</div>
-			</div>
+		<section class="mx-auto max-w-4xl py-6">
+			<BackLink />
 
-			{totalLinks === 0 ? (
-				<p class="mt-6 text-center text-muted">no links found for this game.</p>
+			<GameHero data={data} titleId={data.titleId || titleId} sources={available.length} links={totalLinks} />
+
+			{available.length === 0 ? (
+				<Status icon={<DownloadIcon class="size-7" />} title="no links found">
+					none of our hosts have this game yet. check back later or suggest a host on discord.
+				</Status>
 			) : (
-				<div class="mt-4 flex flex-col gap-6">
-					{hostEntries.map(([sourceName, source]) => {
-						const total = countLinks(source);
-						const note = notesOf(source);
-						if (total === 0 && !source.error && !note) return null;
-						return (
-							<div key={sourceName}>
-								<h2 class="text-xl font-bold mb-2">
-									{sourceName}
-								</h2>
-								{note && (
-									<div class="mb-3 rounded-lg flex items-center border-2 border-line bg-surface p-3 gap-3">
-										<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="size-6">
-											<path strokeLinecap="round" strokeLinejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" />
-										</svg>
-										<p class="text-sm">{note}</p>
-									</div>
-								)}
-								<div class="flex flex-col gap-4">
-									{SUBSECTIONS.map((sub) => {
-										const links = linksOf(source, sub.key);
-										if (links.length === 0) return null;
-										if (sub.key === 'update') {
-											const versionGroups = groupUpdates(links);
-											const groupedByVersion = versionGroups.length > 1 || versionGroups[0]?.version != null;
-											if (groupedByVersion) {
-												return (
-													<div key={`${sourceName}-${sub.key}`}>
-														<h3 class="font-semibold mb-2 text-muted">{sub.label}</h3>
-														<div class="flex flex-col gap-3">
-															{versionGroups.map((versionGroup) => {
-																const partGroups = groupParts(versionGroup.links);
-																if (!needsPartGrouping(partGroups)) {
-																	return (
-																		<div key={`${sourceName}-${sub.key}-${versionGroup.version ?? 'unversioned'}`}>
-																			{versionGroup.version != null && (
-																				<h4 class="text-sm font-semibold mb-1 text-muted">{versionGroup.version}</h4>
-																			)}
-																			<ul class="flex flex-wrap gap-2">
-																				{versionGroup.links.map((link) => (
-																					<LinkRow
-																						key={`${sourceName}-${sub.key}-${versionGroup.version ?? 'unversioned'}-${link.url}`}
-																						url={link.url}
-																						host={link.host}
-																						part={link.part}
-																					/>
-																				))}
-																			</ul>
-																		</div>
-																	);
-																}
-																return (
-																	<div key={`${sourceName}-${sub.key}-${versionGroup.version ?? 'unversioned'}`}>
-																		{versionGroup.version != null && (
-																			<h4 class="text-sm font-semibold mb-1 text-muted">{versionGroup.version}</h4>
-																		)}
-																		<div class="flex flex-col gap-2">
-																			{partGroups.map((partGroup) => (
-																				<div key={`${sourceName}-${sub.key}-${versionGroup.version ?? 'unversioned'}-${partGroup.part ?? 'unparted'}`}>
-																					{partGroup.part != null && (
-																						<h5 class="text-sm font-semibold mb-1 text-muted">part {partGroup.part}</h5>
-																					)}
-																					<ul class="flex flex-wrap gap-2">
-																						{partGroup.links.map((link) => (
-																							<LinkRow
-																								key={`${sourceName}-${sub.key}-${versionGroup.version ?? 'unversioned'}-${partGroup.part ?? 'unparted'}-${link.url}`}
-																								url={link.url}
-																								host={link.host}
-																							/>
-																						))}
-																					</ul>
-																				</div>
-																			))}
-																		</div>
-																	</div>
-																);
-															})}
-														</div>
-													</div>
-												);
-											}
-										}
-										const partGroups = groupParts(links);
-										if (needsPartGrouping(partGroups)) {
-											return (
-												<div key={`${sourceName}-${sub.key}`}>
-													<h3 class="font-semibold mb-2 text-muted">{sub.label}</h3>
-													<div class="flex flex-col gap-3">
-														{partGroups.map((partGroup) => (
-															<div key={`${sourceName}-${sub.key}-${partGroup.part ?? 'unparted'}`}>
-																{partGroup.part != null && (
-																	<h4 class="text-sm font-semibold mb-1 text-muted">part {partGroup.part}</h4>
-																)}
-																<ul class="flex flex-wrap gap-2">
-																	{partGroup.links.map((link) => (
-																		<LinkRow
-																			key={`${sourceName}-${sub.key}-${partGroup.part ?? 'unparted'}-${link.url}`}
-																			url={link.url}
-																			host={link.host}
-																		/>
-																	))}
-																</ul>
-															</div>
-														))}
-													</div>
-												</div>
-											);
-										}
-										return (
-											<div key={`${sourceName}-${sub.key}`}>
-												<h3 class="font-semibold mb-2 text-muted">{sub.label}</h3>
-												<ul class="flex flex-wrap gap-2">
-													{links.map((link) => (
-														<LinkRow key={`${sourceName}-${sub.key}-${link.url}`} url={link.url} host={link.host} part={link.part} />
-													))}
-												</ul>
-											</div>
-										);
-									})}
-								</div>
-								{source.error && (
-									<p class="mt-2 text-sm text-muted">{source.error}</p>
-								)}
-							</div>
-						);
-					})}
+				<div class="mt-8 flex flex-col gap-5">
+					{available.map(([name, source], i) => (
+						<HostCard key={name} name={name} source={source} index={i} />
+					))}
+				</div>
+			)}
+
+			{unavailable.length > 0 && (
+				<div class="mt-8">
+					<h2 class="mb-3 text-sm font-semibold tracking-wide text-muted uppercase">unavailable sources</h2>
+					<ul class="flex flex-col divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+						{unavailable.map(([name, source]) => {
+							const reason = textOf(source.error) ?? 'no links found for this game';
+							const note = textOf(source.notes);
+							return (
+								<li key={name} class="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-baseline sm:gap-3">
+									<span class="shrink-0 font-semibold text-ink">{name}</span>
+									<span class="text-sm text-muted">
+										{reason}
+										{note && <span class="block text-xs opacity-80">{note}</span>}
+									</span>
+								</li>
+							);
+						})}
+					</ul>
 				</div>
 			)}
 		</section>
 	);
 }
 
-function LinkRow(props: { url: string; host: string | null; part?: number }) {
-	const label = `${props.host ?? 'download'}${props.part != null ? ` part ${props.part}` : ''}`;
+function BackLink() {
 	return (
-		<li class="">
-			<a
-				href={props.url}
-				target="_blank"
-				rel="noreferrer"
-				class="inline-block text-ink hover:shadow-xl border-line hover:-translate-y-0.5 border-2 rounded-lg p-2 font-semibold hover:border-line-strong transition-all bg-surface"
-			>
-				{label}
-			</a>
-		</li>
+		<button
+			type="button"
+			onClick={() => (history.length > 1 ? history.back() : location.assign('/'))}
+			class="mb-4 inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 -ml-2 text-sm font-medium text-muted transition-colors hover:bg-surface-hover hover:text-ink"
+		>
+			<ArrowLeftIcon class="size-4" />
+			back
+		</button>
+	);
+}
+
+function GameHero({ data, titleId, sources, links }: { data: GameResponse; titleId: string; sources: number; links: number }) {
+	return (
+		<div class="overflow-hidden rounded-3xl border border-line bg-surface animate-rise">
+			<div class="relative h-40 bg-surface-hover sm:h-64">
+				{data.bannerUrl && (
+					<img src={proxiedImage(data.bannerUrl, 1280)} alt="" class="size-full object-cover" />
+				)}
+				<div class="absolute inset-0 bg-gradient-to-t from-surface via-surface/40 to-transparent" />
+			</div>
+			<div class="relative -mt-14 flex flex-col gap-4 px-5 pb-5 sm:-mt-16 sm:flex-row sm:items-end sm:px-6 sm:pb-6">
+				{data.iconUrl ? (
+					<img
+						src={proxiedImage(data.iconUrl, 256)}
+						alt={data.query}
+						class="size-24 shrink-0 rounded-2xl border-4 border-surface object-cover shadow-xl sm:size-32"
+					/>
+				) : (
+					<div class="grid size-24 shrink-0 place-items-center rounded-2xl border-4 border-surface bg-surface-hover text-muted shadow-xl sm:size-32">
+						<SearchIcon class="size-10 opacity-40" />
+					</div>
+				)}
+				<div class="min-w-0 flex-1">
+					<h1 class="text-2xl leading-tight font-bold tracking-tight text-balance text-ink sm:text-3xl">{data.query}</h1>
+					<div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
+						<CopyChip value={titleId} />
+						<span class="rounded-lg bg-accent/15 px-2.5 py-1 font-medium text-accent-text">
+							{links} {links === 1 ? 'link' : 'links'} · {sources} {sources === 1 ? 'source' : 'sources'}
+						</span>
+					</div>
+				</div>
+			</div>
+		</div>
+	);
+}
+
+function CopyChip({ value }: { value: string }) {
+	const [copied, setCopied] = useState(false);
+
+	useEffect(() => {
+		if (!copied) return;
+		const id = window.setTimeout(() => setCopied(false), 1500);
+		return () => window.clearTimeout(id);
+	}, [copied]);
+
+	return (
+		<button
+			type="button"
+			title="copy title id"
+			onClick={() => {
+				navigator.clipboard?.writeText(value).then(() => setCopied(true), () => {});
+			}}
+			class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line px-2.5 py-1 font-mono text-xs text-muted transition-colors hover:border-line-strong hover:text-ink"
+		>
+			{value}
+			{copied ? <CheckIcon class="size-3.5 text-accent-text" /> : <CopyIcon class="size-3.5" />}
+		</button>
+	);
+}
+
+function HostCard({ name, source, index }: { name: string; source: HostSource; index: number }) {
+	const note = textOf(source.notes);
+	const sourceLink = textOf(source.link);
+	const date = formatDate(source.pubDate);
+	const total = countLinks(source);
+
+	return (
+		<article
+			style={{ animationDelay: `${index * 60}ms` }}
+			class="overflow-hidden rounded-2xl border border-line bg-surface animate-rise"
+		>
+			<header class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-5 py-4">
+				<h2 class="text-lg font-bold text-ink">{name}</h2>
+				<span class="rounded-md bg-surface-hover px-2 py-0.5 text-xs font-medium text-muted">
+					{total} {total === 1 ? 'link' : 'links'}
+				</span>
+				<div class="ml-auto flex items-center gap-3 text-xs text-muted">
+					{date && <span>updated {date}</span>}
+					{sourceLink && (
+						<a
+							href={sourceLink}
+							target="_blank"
+							rel="noreferrer"
+							class="inline-flex items-center gap-1 font-medium text-accent-text hover:underline"
+						>
+							source page
+							<ExternalIcon class="size-3.5" />
+						</a>
+					)}
+				</div>
+			</header>
+
+			<div class="flex flex-col gap-5 p-5">
+				{note && (
+					<div class="flex gap-3 rounded-xl bg-accent/10 p-3 text-sm text-ink">
+						<InfoIcon class="size-5 shrink-0 text-accent-text" />
+						<p>{note}</p>
+					</div>
+				)}
+
+				{SUBSECTIONS.map((sub) => {
+					const links = linksOf(source, sub.key);
+					if (links.length === 0) return null;
+					const versions = sub.key === 'update' ? groupBy(links, (l) => textOf(l.version)) : [{ key: null, items: links }];
+					return (
+						<div key={sub.key}>
+							<h3 class="mb-2.5 text-xs font-semibold tracking-wider text-muted uppercase">{sub.label}</h3>
+							<div class="flex flex-col gap-3">
+								{versions.map((version) => (
+									<div key={version.key ?? 'default'}>
+										{version.key && (
+											<p class="mb-2 inline-block rounded-md border border-line px-2 py-0.5 font-mono text-xs text-ink">
+												{version.key}
+											</p>
+										)}
+										<MirrorList links={version.items} />
+									</div>
+								))}
+							</div>
+						</div>
+					);
+				})}
+
+				{textOf(source.error) && (
+					<p class="flex items-center gap-2 text-sm text-muted">
+						<WarningIcon class="size-4 shrink-0" />
+						{source.error}
+					</p>
+				)}
+			</div>
+		</article>
+	);
+}
+
+/** Lists links grouped by download host, showing each part as its own button. */
+function MirrorList({ links }: { links: GameLink[] }) {
+	const mirrors = groupBy(links, (l) => textOf(l.host) ?? 'download');
+	return (
+		<ul class="flex flex-col gap-2">
+			{mirrors.map((mirror) => {
+				const sorted = [...mirror.items].sort((a, b) => (a.part ?? 0) - (b.part ?? 0));
+				const multipart = sorted.length > 1 || sorted[0]?.part != null;
+				return (
+					<li
+						key={mirror.key}
+						class="flex flex-col gap-2 rounded-xl border border-line px-3 py-2.5 sm:flex-row sm:items-center sm:gap-4"
+					>
+						<span class="min-w-28 text-sm font-semibold text-ink">{mirror.key}</span>
+						<div class="flex flex-wrap gap-2 sm:ml-auto">
+							{sorted.map((link, i) => (
+								<a
+									key={link.url}
+									href={link.url}
+									target="_blank"
+									rel="noreferrer"
+									class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-on-accent transition-all hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-md"
+								>
+									<DownloadIcon class="size-4" />
+									{multipart ? `part ${link.part ?? i + 1}` : 'download'}
+								</a>
+							))}
+						</div>
+					</li>
+				);
+			})}
+		</ul>
+	);
+}
+
+function GameSkeleton({ titleId }: { titleId: string }) {
+	return (
+		<section class="mx-auto max-w-4xl py-6" aria-busy="true" aria-label={`loading links for ${titleId}`}>
+			<div class="mb-4 h-7 w-16" />
+			<div class="overflow-hidden rounded-3xl border border-line bg-surface">
+				<div class="h-40 animate-pulse bg-surface-hover sm:h-64" />
+				<div class="flex flex-col gap-4 px-5 pb-5 sm:flex-row sm:items-end sm:px-6 sm:pb-6 -mt-14 sm:-mt-16 relative">
+					<div class="size-24 shrink-0 animate-pulse rounded-2xl border-4 border-surface bg-surface-hover sm:size-32" />
+					<div class="flex flex-1 flex-col gap-3">
+						<div class="h-7 w-2/3 animate-pulse rounded-lg bg-surface-hover" />
+						<div class="h-6 w-48 animate-pulse rounded-lg bg-surface-hover" />
+					</div>
+				</div>
+			</div>
+			<p class="mt-6 text-center text-sm text-muted">searching hosts for {titleId}…</p>
+			<div class="mt-4 flex flex-col gap-5">
+				{[0, 1].map((i) => (
+					<div key={i} class="h-48 animate-pulse rounded-2xl border border-line bg-surface" />
+				))}
+			</div>
+		</section>
 	);
 }

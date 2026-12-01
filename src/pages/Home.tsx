@@ -1,19 +1,55 @@
+import { SearchBar } from '../components/SearchBar';
+import { DiscordIcon } from '../components/Icons';
+
+const POPULAR = [
+	{ label: 'Mario', q: 'mario' },
+	{ label: 'Pokémon', q: 'pokémon' },
+	{ label: 'Zelda', q: 'zelda' },
+	{ label: 'Kirby', q: 'kirby' },
+	{ label: 'Metroid', q: 'metroid' },
+	{ label: 'Xenoblade', q: 'xenoblade' },
+];
+
 export function Home() {
 	return (
-		<section class="">
-			<div class="flex justify-center flex-row gap-3 *:bg-surface *:border-line *:hover:border-line-strong *:transition-all *:hover:shadow-xl *:hover:-translate-y-0.5 *:p-2 *:border-2 *:rounded-xl">
-				<a href="/search/mario">Mario</a>
-				<a href="/search/pok%C3%A9mon">Pokémon</a>
-				<a href="/search/kirby">Kirby</a>
-				<a href="/search/zelda">Zelda</a>
+		<section class="relative flex flex-col items-center pt-20 pb-10 text-center sm:pt-28">
+
+			<h1 class="text-5xl font-extrabold tracking-tight text-ink sm:text-6xl animate-rise">
+				ten<span class="text-accent-text">search</span>
+			</h1>
+			<p class="mt-4 max-w-md text-balance text-muted sm:text-lg animate-rise">
+				find switch games across every host, in one place.
+			</p>
+
+			<SearchBar size="lg" autoFocus class="mt-10 w-full max-w-2xl animate-rise" />
+
+			<div class="mt-6 flex flex-wrap items-center justify-center gap-2 animate-rise">
+				<span class="mr-1 text-sm text-muted">popular:</span>
+				{POPULAR.map((item) => (
+					<a
+						key={item.q}
+						href={`/search/${encodeURIComponent(item.q)}`}
+						class="rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-medium text-ink transition-all hover:-translate-y-0.5 hover:border-line-strong hover:bg-surface-hover"
+					>
+						{item.label}
+					</a>
+				))}
 			</div>
-			<h1 class="text-4xl mt-10">welcome to tensearch!</h1>
-			<p>very early alpha, improvements daily</p>
-			<p>join the <a
-				class="text-accent-text underline hover:no-underline"
+
+			<a
 				href="https://discord.com/invite/9xKzzdabKC"
-				target="_blank">
-				discord</a> server to report bugs or suggest hosts/features</p>
+				target="_blank"
+				rel="noreferrer"
+				class="mt-20 flex max-w-md items-center gap-4 rounded-2xl border border-line bg-surface p-4 text-left transition-colors hover:border-line-strong animate-rise"
+			>
+				<span class="grid size-11 shrink-0 place-items-center rounded-xl bg-accent/20 text-accent-text">
+					<DiscordIcon class="size-6" />
+				</span>
+				<span>
+					<span class="block font-semibold text-ink">join the discord</span>
+					<span class="block text-sm text-muted">report bugs, suggest hosts or request features.</span>
+				</span>
+			</a>
 		</section>
 	);
 }

@@ -1,7 +1,17 @@
 export function Footer() {
-    return (
-        <footer>
-            <p class="text-center m-5">&copy; tensearch project | <a class="text-accent-text underline hover:no-underline" href="https://github.com/huulme/tensearch">source code</a></p>
-        </footer>
-    );
+	return (
+		<footer class="mt-16 border-t border-line">
+			<div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-6 text-sm text-muted sm:flex-row">
+				<p>&copy; tensearch project</p>
+				<nav class="flex gap-4">
+					<a class="transition-colors hover:text-ink" href="https://github.com/huulme/tensearch" target="_blank" rel="noreferrer">
+						source code
+					</a>
+					<a class="transition-colors hover:text-ink" href="https://discord.com/invite/9xKzzdabKC" target="_blank" rel="noreferrer">
+						discord
+					</a>
+				</nav>
+			</div>
+		</footer>
+	);
 }

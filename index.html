@@ -5,7 +5,14 @@
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<meta name="color-scheme" content="light dark" />
+		<meta name="description" content="find nintendo switch games, title ids, updates and dlc across every host, in one place." />
 		<title>tensearch</title>
+		<script>
+			try {
+				var t = localStorage.getItem('tensearch:theme');
+				if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+			} catch (e) {}
+		</script>
 		<!-- Privacy-friendly analytics by Plausible -->
 		<script async src="https://plausible.canine.tools/js/pa-8KjTAAmw2hruqddp5_MdE.js"></script>
 		<script>

@@ -46,15 +46,19 @@ tensearch/
 │   ├── components/       # Reusable UI components
 │   │   ├── Donate.tsx    # Ko-fi donation modal
 │   │   ├── Footer.tsx    # App footer with repo links
-│   │   ├── Header.tsx    # Navigation bar and global action buttons
-│   │   ├── SearchBar.tsx # Input handling search queries
-│   │   └── Settings.tsx  # User settings dialog (in-progress)
+│   │   ├── Header.tsx    # Sticky navigation bar and global action buttons
+│   │   ├── Icons.tsx     # Inline SVG icon components and logo mark
+│   │   ├── Modal.tsx     # Shared accessible modal (Escape / backdrop to close)
+│   │   ├── SearchBar.tsx # Search input (compact header + large hero variants)
+│   │   ├── Settings.tsx  # User settings dialog (theme selection)
+│   │   └── ui.tsx        # Shared button classes, wsrv image helper, Status block
 │   ├── pages/            # Routable page views
 │   │   ├── _404.tsx      # Fallback not found page
 │   │   ├── Game.tsx      # Detailed title view: base, updates & DLC links
 │   │   ├── Home.tsx      # Landing page with popular search suggestions
 │   │   └── Search.tsx    # Grid of matching game results
-│   ├── global.css        # Tailwind v4 import, custom @theme static colors, base layer
+│   ├── global.css        # Tailwind v4 import, custom @theme static colors, animations, base layer
+│   ├── theme.ts          # Light/dark/system theme preference (localStorage + data-theme)
 │   └── index.tsx         # App root mounting and Preact-iso router setup
 ├── index.html            # HTML entry point
 ├── vite.config.ts        # Vite configuration (Tailwind + Preact plugins)

@@ -1,28 +1,65 @@
+import { useState } from 'preact/hooks';
+import { getThemePreference, setThemePreference, type ThemePreference } from '../theme';
+import { DesktopIcon, MoonIcon, SunIcon } from './Icons';
+import { Modal } from './Modal';
+import { buttonPrimary } from './ui';
+
 type SettingsProps = {
 	open: boolean;
 	onClose: () => void;
 };
 
+const THEMES: { value: ThemePreference; label: string; Icon: typeof SunIcon }[] = [
+	{ value: 'system', label: 'system', Icon: DesktopIcon },
+	{ value: 'light', label: 'light', Icon: SunIcon },
+	{ value: 'dark', label: 'dark', Icon: MoonIcon },
+];
+
 export function Settings({ open, onClose }: SettingsProps) {
-	if (!open) return null;
+	const [theme, setTheme] = useState<ThemePreference>(getThemePreference);
+
+	function choose(value: ThemePreference) {
+		setTheme(value);
+		setThemePreference(value);
+	}
 
 	return (
-		<div
-			class="fixed inset-0 z-50 flex items-center justify-center bg-overlay backdrop-blur p-4"
-			onClick={onClose}
+		<Modal
+			open={open}
+			onClose={onClose}
+			title="settings"
+			footer={
+				<button type="button" class={buttonPrimary} onClick={onClose}>
+					done
+				</button>
+			}
 		>
-			<div
-				class="w-full max-w-md rounded-2xl bg-surface p-6 shadow-2xl border border-line"
-				onClick={(e) => e.stopPropagation()}
-			>
-				<h2 class="text-xl font-bold text-ink">settings</h2>
-				<p>this is a placeholder i actually didnt make the settings menu yet :troll:</p>
-				<div class="mt-6 flex justify-end gap-2 *:hover:cursor-pointer">
-					<button class="rounded-lg bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover transition-colors" onClick={onClose}>
-						aight
-					</button>
+			<fieldset>
+				<legend class="mb-2 text-sm font-medium text-ink">theme</legend>
+				<div class="grid grid-cols-3 gap-2" role="radiogroup">
+					{THEMES.map(({ value, label, Icon }) => {
+						const active = theme === value;
+						return (
+							<button
+								key={value}
+								type="button"
+								role="radio"
+								aria-checked={active}
+								onClick={() => choose(value)}
+								class={`flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border-2 px-3 py-3 text-sm font-medium transition-colors ${
+									active
+										? 'border-accent bg-accent/15 text-ink'
+										: 'border-line text-muted hover:border-line-strong hover:text-ink'
+								}`}
+							>
+								<Icon class="size-5" />
+								{label}
+							</button>
+						);
+					})}
 				</div>
-			</div>
-		</div>
+			</fieldset>
+			<p class="mt-4 text-xs">more settings coming soon.</p>
+		</Modal>
 	);
 }
