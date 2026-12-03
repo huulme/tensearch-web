@@ -111,7 +111,7 @@ export function Game() {
 		setError(null);
 		setData(null);
 
-		fetch(`https://api.tensear.ch/search?titleid=${encodeURIComponent(titleId)}`)
+		fetch(`https://api.tensear.ch/search?titleId=${encodeURIComponent(titleId)}`)
 			.then(async (res) => {
 				const body = await res.json().catch(() => null);
 				if (!res.ok) {
@@ -230,7 +230,7 @@ function GameHero({ data, titleId, sources, links }: { data: GameResponse; title
 				{data.bannerUrl && (
 					<img src={proxiedImage(data.bannerUrl, 1280)} alt="" class="size-full object-cover" />
 				)}
-				<div class="absolute inset-0 bg-gradient-to-t from-surface via-surface/40 to-transparent" />
+				<div class="absolute inset-0 bg-linear-to-t from-surface via-surface/40 to-transparent" />
 			</div>
 			<div class="relative -mt-14 flex flex-col gap-4 px-5 pb-5 sm:-mt-16 sm:flex-row sm:items-end sm:px-6 sm:pb-6">
 				{data.iconUrl ? (
