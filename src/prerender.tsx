@@ -8,6 +8,15 @@ export function prerender({ url }: { url: string }) {
 	const data = snapshot[url];
 	const page = pageMetadata(path, undefined, data);
 	const tags = headTags(page);
+	if (path === '/') {
+		tags.push({
+			type: 'meta',
+			props: {
+				name: 'google-site-verification',
+				content: '_sZl7Ge7k2ZVNmTlj8AJNH_fvBRuHCGxglsZWs-kH_Y',
+			},
+		});
+	}
 	if (data) {
 		tags.push({
 			type: 'script',
