@@ -16,7 +16,9 @@
 	"devDependencies": {
 		"@preact/preset-vite": "^2.10.2",
 		"@tailwindcss/vite": "^4.3.3",
+		"@types/node": "^22.0.0",
 		"oxlint": "^1.89.0",
+		"preact-render-to-string": "^6.7.0",
 		"tailwindcss": "^4.3.3",
 		"typescript": "^7.0.2",
 		"vite": "^7.0.4"

@@ -1,5 +1,6 @@
 import { SearchBar } from '../components/SearchBar';
 import { DiscordIcon } from '../components/Icons';
+import { catalogPath } from '../seo';
 
 const POPULAR = [
 	{ label: 'Mario', q: 'mario' },
@@ -15,10 +16,10 @@ export function Home() {
 		<section class="relative flex flex-col items-center pt-20 pb-10 text-center sm:pt-28">
 
 			<h1 class="text-5xl font-extrabold tracking-tight text-ink sm:text-6xl animate-rise">
-				ten<span class="text-accent-text">search</span>
+				Nintendo Switch <span class="text-accent-text">game search</span>
 			</h1>
-			<p class="mt-4 max-w-md text-balance text-muted sm:text-lg animate-rise">
-				find switch games across every host, in one place.
+			<p class="mt-4 max-w-xl text-balance text-muted sm:text-lg animate-rise">
+				Find Nintendo Switch games by name or title ID and check available base game, update, and DLC sources.
 			</p>
 
 			<SearchBar size="lg" autoFocus class="mt-10 w-full max-w-2xl animate-rise" />
@@ -36,11 +37,22 @@ export function Home() {
 				))}
 			</div>
 
+			<section class="mt-14 max-w-2xl">
+				<h2 class="text-xl font-bold text-ink">Find a Nintendo Switch title ID</h2>
+				<p class="mt-2 text-sm leading-relaxed text-muted">
+					A title ID is a 16-character hexadecimal identifier. Start with a game name to find its base-game
+					title ID, or paste an ID into the search box to go directly to that title.
+				</p>
+				<a href={catalogPath} class="mt-3 inline-block font-semibold text-accent-text hover:underline">
+					Browse the Nintendo Switch game catalog
+				</a>
+			</section>
+
 			<a
 				href="https://discord.com/invite/9xKzzdabKC"
 				target="_blank"
 				rel="noreferrer"
-				class="mt-20 flex max-w-md items-center gap-4 rounded-2xl border border-line bg-surface p-4 text-left transition-colors hover:border-line-strong animate-rise"
+				class="mt-12 flex max-w-md items-center gap-4 rounded-2xl border border-line bg-surface p-4 text-left transition-colors hover:border-line-strong animate-rise"
 			>
 				<span class="grid size-11 shrink-0 place-items-center rounded-xl bg-accent/20 text-accent-text">
 					<DiscordIcon class="size-6" />

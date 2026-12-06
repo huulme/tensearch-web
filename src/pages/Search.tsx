@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { useRoute } from 'preact-iso';
+import { gamePath } from '../catalog';
 import { SearchIcon, WarningIcon } from '../components/Icons';
 import { Status, proxiedImage } from '../components/ui';
 
@@ -24,8 +25,8 @@ function releaseYear(date: number | null | undefined): string | null {
 }
 
 export function Search() {
-	const { params } = useRoute();
-	const q = params.q ?? '';
+	const { params, query } = useRoute();
+	const q = params.q ?? query.q?.trim() ?? '';
 	const [items, setItems] = useState<TitledbItem[]>([]);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -124,7 +125,7 @@ function Listing({ item, index }: { item: TitledbItem; index: number }) {
 	const year = releaseYear(item.releaseDate);
 	return (
 		<a
-			href={`/game/${titleId}`}
+			href={gamePath(titleId)}
 			style={{ animationDelay: `${Math.min(index, 15) * 30}ms` }}
 			class="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition-all animate-rise hover:-translate-y-1 hover:border-line-strong hover:shadow-xl hover:shadow-accent/10"
 		>

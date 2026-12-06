@@ -1,5 +1,6 @@
 import { ArrowLeftIcon } from '../components/Icons';
 import { buttonGhost, buttonPrimary } from '../components/ui';
+import { catalogPath } from '../seo';
 
 export function NotFound() {
 	return (
@@ -12,8 +13,8 @@ export function NotFound() {
 					<ArrowLeftIcon class="size-4" />
 					back home
 				</a>
-				<a href="https://discord.com/invite/9xKzzdabKC" target="_blank" rel="noreferrer" class={buttonGhost}>
-					ask on discord
+				<a href={catalogPath} class={buttonGhost}>
+					browse games
 				</a>
 			</div>
 		</section>

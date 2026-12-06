@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
+import { gamePath } from '../catalog';
 import { CloseIcon, SearchIcon } from './Icons';
 
 type SearchBarProps = {
@@ -19,13 +20,14 @@ function queryFromPath(path: string): string {
 }
 
 export function SearchBar({ size = 'sm', autoFocus = false, class: className = '' }: SearchBarProps) {
-	const { route, path } = useLocation();
-	const [value, setValue] = useState(() => queryFromPath(path));
+	const { route, path, query } = useLocation();
+	const routeQuery = path === '/search' ? query.q ?? '' : queryFromPath(path);
+	const [value, setValue] = useState(routeQuery);
 	const inputRef = useRef<HTMLInputElement>(null);
 
 	useEffect(() => {
-		setValue(queryFromPath(path));
-	}, [path]);
+		setValue(routeQuery);
+	}, [path, routeQuery]);
 
 	useEffect(() => {
 		if (autoFocus) inputRef.current?.focus();
@@ -39,7 +41,7 @@ export function SearchBar({ size = 'sm', autoFocus = false, class: className = '
 			return;
 		}
 		inputRef.current?.blur();
-		route(`/search/${encodeURIComponent(query)}`);
+		route(/^[a-f0-9]{16}$/i.test(query) ? gamePath(query) : `/search/${encodeURIComponent(query)}`);
 	}
 
 	const large = size === 'lg';
@@ -47,6 +49,7 @@ export function SearchBar({ size = 'sm', autoFocus = false, class: className = '
 	return (
 		<form
 			role="search"
+			action="/search"
 			onSubmit={handleSubmit}
 			class={`group relative flex items-center rounded-2xl border-2 border-line bg-surface transition-all focus-within:border-accent hover:border-line-strong focus-within:hover:border-accent ${
 				large ? 'h-14 shadow-lg shadow-accent/10 focus-within:shadow-accent/25' : 'h-10'
@@ -61,6 +64,7 @@ export function SearchBar({ size = 'sm', autoFocus = false, class: className = '
 				ref={inputRef}
 				type="search"
 				name="q"
+				maxLength={256}
 				value={value}
 				onInput={(e) => setValue(e.currentTarget.value)}
 				placeholder={large ? 'search by game name or title id…' : 'search games…'}

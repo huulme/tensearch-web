@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useRoute } from 'preact-iso';
+import { catalogIcon, findCatalogGame, gamePath, type CatalogGame } from '../catalog';
 import {
 	ArrowLeftIcon,
 	CheckIcon,
@@ -11,6 +12,8 @@ import {
 	WarningIcon,
 } from '../components/Icons';
 import { Status, proxiedImage } from '../components/ui';
+import { catalogPath, pageMetadata, updatePageHead } from '../seo';
+import { NotFound } from './_404';
 
 type GameLink = {
 	url: string;
@@ -95,26 +98,24 @@ function formatDate(value: unknown): string | null {
 export function Game() {
 	const { params } = useRoute();
 	const titleId = params.q ?? '';
+	if (titleId && !/^[a-f0-9]{16}$/i.test(titleId)) return <NotFound />;
+	return <GameDetails key={titleId} titleId={titleId} />;
+}
+
+function GameDetails({ titleId }: { titleId: string }) {
+	const featured = findCatalogGame(titleId);
 	const [data, setData] = useState<GameResponse | null>(null);
 	const [error, setError] = useState<string | null>(null);
-	const [loading, setLoading] = useState(false);
 
 	useEffect(() => {
-		if (!titleId) {
-			setData(null);
-			setError(null);
-			return;
-		}
+		if (!titleId) return;
 
 		let cancelled = false;
-		setLoading(true);
-		setError(null);
-		setData(null);
 
 		fetch(`https://api.tensear.ch/search?titleId=${encodeURIComponent(titleId)}`)
 			.then(async (res) => {
 				const body = await res.json().catch(() => null);
-				if (!res.ok) {
+				if (!res.ok || !body?.query) {
 					throw new Error((body as ErrorResponse | null)?.error ?? `request failed (${res.status})`);
 				}
 				return body as GameResponse;
@@ -124,9 +125,6 @@ export function Game() {
 			})
 			.catch((err: unknown) => {
 				if (!cancelled) setError(err instanceof Error ? err.message : 'failed to load links');
-			})
-			.finally(() => {
-				if (!cancelled) setLoading(false);
 			});
 
 		return () => {
@@ -135,11 +133,19 @@ export function Game() {
 	}, [titleId]);
 
 	useEffect(() => {
-		if (data?.query) document.title = `${data.query} · tensearch`;
-		return () => {
-			document.title = 'tensearch';
-		};
-	}, [data?.query]);
+		if (featured) return;
+		if (data) {
+			updatePageHead({
+				title: `${data.query} – Switch Title ID, Updates & DLC | tensearch`,
+				description: `Nintendo Switch title ID for ${data.query}: ${titleId.toUpperCase()}. Check available game, update, and DLC sources.`,
+				path: gamePath(titleId),
+				image: data.iconUrl ? proxiedImage(data.iconUrl, 512) : undefined,
+				imageAlt: data.iconUrl ? `${data.query} cover art` : undefined,
+			});
+		} else if (error) {
+			updatePageHead({ ...pageMetadata(gamePath(titleId).slice(0, -1)), robots: 'noindex,follow' });
+		}
+	}, [featured, data, error, titleId]);
 
 	if (!titleId) {
 		return (
@@ -149,19 +155,13 @@ export function Game() {
 		);
 	}
 
-	if (loading) return <GameSkeleton titleId={titleId} />;
-
-	if (error) {
-		return (
-			<Status icon={<WarningIcon class="size-7" />} title={`couldn't load ${titleId}`}>
-				{error}
-			</Status>
-		);
+	if (!featured && !data) {
+		return error ? (
+			<Status icon={<WarningIcon class="size-7" />} title={`couldn't load ${titleId}`}>{error}</Status>
+		) : <GameSkeleton titleId={titleId} />;
 	}
 
-	if (!data) return null;
-
-	const hostEntries = Object.entries(data.hosts ?? {}).filter(
+	const hostEntries = Object.entries(data?.hosts ?? {}).filter(
 		(entry): entry is [string, HostSource] => entry[1] != null && typeof entry[1] === 'object',
 	);
 	const available = hostEntries.filter(([, source]) => countLinks(source) > 0);
@@ -170,20 +170,36 @@ export function Game() {
 
 	return (
 		<section class="mx-auto max-w-4xl py-6">
-			<BackLink />
+			<div class="flex items-baseline justify-between gap-3">
+				<BackLink />
+				<a href={catalogPath} class="text-sm font-medium text-accent-text hover:underline">Nintendo Switch game catalog</a>
+			</div>
+			<GameHero
+				name={featured?.name ?? data?.query ?? titleId}
+				titleId={featured?.titleId ?? (data?.titleId || titleId)}
+				iconUrl={featured ? catalogIcon(featured) : data?.iconUrl}
+				bannerUrl={data?.bannerUrl}
+				featured={featured}
+			/>
 
-			<GameHero data={data} titleId={data.titleId || titleId} sources={available.length} links={totalLinks} />
-
-			{available.length === 0 ? (
-				<Status icon={<DownloadIcon class="size-7" />} title="no links found">
-					none of our hosts have this game yet. check back later or suggest a host on discord.
-				</Status>
+			<h2 class="mt-8 text-xl font-bold text-ink">Base game, updates, and DLC sources</h2>
+			{error ? (
+				<p role="status" class="mt-3 text-sm text-muted">Couldn’t load sources: {error}</p>
+			) : !data ? (
+				<p role="status" class="mt-3 text-sm text-muted">Searching hosts for {titleId}…</p>
+			) : available.length === 0 ? (
+				<p class="mt-3 text-sm text-muted">None of our hosts have links for this title yet.</p>
 			) : (
-				<div class="mt-8 flex flex-col gap-5">
-					{available.map(([name, source], i) => (
-						<HostCard key={name} name={name} source={source} index={i} />
-					))}
-				</div>
+				<>
+					<p class="mt-2 text-sm text-muted">
+						{totalLinks} {totalLinks === 1 ? 'link' : 'links'} · {available.length} {available.length === 1 ? 'source' : 'sources'}
+					</p>
+					<div class="mt-4 flex flex-col gap-5">
+						{available.map(([name, source], i) => (
+							<HostCard key={name} name={name} source={source} index={i} />
+						))}
+					</div>
+				</>
 			)}
 
 			{unavailable.length > 0 && (
@@ -223,20 +239,30 @@ function BackLink() {
 	);
 }
 
-function GameHero({ data, titleId, sources, links }: { data: GameResponse; titleId: string; sources: number; links: number }) {
+type GameHeroProps = {
+	name: string;
+	titleId: string;
+	iconUrl?: string | null;
+	bannerUrl?: string | null;
+	featured?: CatalogGame;
+};
+
+function GameHero({ name, titleId, iconUrl, bannerUrl, featured }: GameHeroProps) {
 	return (
 		<div class="overflow-hidden rounded-3xl border border-line bg-surface animate-rise">
-			<div class="relative h-40 bg-surface-hover sm:h-64">
-				{data.bannerUrl && (
-					<img src={proxiedImage(data.bannerUrl, 1280)} alt="" class="size-full object-cover" />
+			<div class="relative h-40 bg-linear-to-br from-accent/20 to-surface-hover sm:h-64">
+				{bannerUrl && (
+					<img src={proxiedImage(bannerUrl, 1280)} alt="" class="size-full object-cover" />
 				)}
 				<div class="absolute inset-0 bg-linear-to-t from-surface via-surface/40 to-transparent" />
 			</div>
 			<div class="relative -mt-14 flex flex-col gap-4 px-5 pb-5 sm:-mt-16 sm:flex-row sm:items-end sm:px-6 sm:pb-6">
-				{data.iconUrl ? (
+				{iconUrl ? (
 					<img
-						src={proxiedImage(data.iconUrl, 256)}
-						alt={data.query}
+						src={proxiedImage(iconUrl, 256)}
+						alt={`${name} cover art`}
+						width="128"
+						height="128"
 						class="size-24 shrink-0 rounded-2xl border-4 border-surface object-cover shadow-xl sm:size-32"
 					/>
 				) : (
@@ -245,15 +271,21 @@ function GameHero({ data, titleId, sources, links }: { data: GameResponse; title
 					</div>
 				)}
 				<div class="min-w-0 flex-1">
-					<h1 class="text-2xl leading-tight font-bold tracking-tight text-balance text-ink sm:text-3xl">{data.query}</h1>
+					<h1 class="text-2xl leading-tight font-bold tracking-tight text-balance text-ink sm:text-3xl">{name}</h1>
 					<div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
+						<span class="text-muted">Nintendo Switch title ID:</span>
 						<CopyChip value={titleId} />
-						<span class="rounded-lg bg-accent/15 px-2.5 py-1 font-medium text-accent-text">
-							{links} {links === 1 ? 'link' : 'links'} · {sources} {sources === 1 ? 'source' : 'sources'}
-						</span>
 					</div>
 				</div>
 			</div>
+			{featured && (
+				<div class="border-t border-line px-5 py-4 text-sm sm:px-6">
+					<p class="text-ink">{featured.summary}</p>
+					<p class="mt-2 text-muted">
+						Published by {featured.publisher} · Switch release: <time dateTime={featured.released}>{featured.released}</time>
+					</p>
+				</div>
+			)}
 		</div>
 	);
 }
@@ -294,7 +326,7 @@ function HostCard({ name, source, index }: { name: string; source: HostSource; i
 			class="overflow-hidden rounded-2xl border border-line bg-surface animate-rise"
 		>
 			<header class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-5 py-4">
-				<h2 class="text-lg font-bold text-ink">{name}</h2>
+				<h3 class="text-lg font-bold text-ink">{name}</h3>
 				<span class="rounded-md bg-surface-hover px-2 py-0.5 text-xs font-medium text-muted">
 					{total} {total === 1 ? 'link' : 'links'}
 				</span>
@@ -328,7 +360,7 @@ function HostCard({ name, source, index }: { name: string; source: HostSource; i
 					const versions = sub.key === 'update' ? groupBy(links, (l) => textOf(l.version)) : [{ key: null, items: links }];
 					return (
 						<div key={sub.key}>
-							<h3 class="mb-2.5 text-xs font-semibold tracking-wider text-muted uppercase">{sub.label}</h3>
+							<h4 class="mb-2.5 text-xs font-semibold tracking-wider text-muted uppercase">{sub.label}</h4>
 							<div class="flex flex-col gap-3">
 								{versions.map((version) => (
 									<div key={version.key ?? 'default'}>
