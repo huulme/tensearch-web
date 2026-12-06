@@ -1,38 +1,70 @@
-import { HeartIcon } from './Icons';
+import { CloseIcon, HeartIcon } from './Icons';
 import { Modal } from './Modal';
 import { buttonGhost, buttonPrimary } from './ui';
 
+export const donationPanelId = 'donation-panel';
+
 type DonateProps = {
-	open: boolean;
+	mode: 'prompt' | 'modal' | null;
 	onClose: () => void;
 };
 
-export function Donate({ open, onClose }: DonateProps) {
+export function Donate({ mode, onClose }: DonateProps) {
+	if (!mode) return null;
+
+	const title = 'support tensearch';
+	const message = (
+		<>
+			tensearch is free software maintained entirely by{' '}
+			<a class="text-accent-text underline underline-offset-2 hover:no-underline" href="https://hulme.rocks/" target="_blank" rel="noreferrer">
+				one 15-year-old developer
+			</a>{' '}
+			running at a loss. if you have found it helpful in any way, please consider donating to cover the (currently)
+			small hosting cost and my personal expenses.
+		</>
+	);
+	const actions = (
+		<>
+			<button type="button" class={buttonGhost} onClick={onClose}>
+				maybe later
+			</button>
+			<a href="https://ko-fi.com/hulme" target="_blank" rel="noreferrer" class={buttonPrimary} onClick={onClose}>
+				<HeartIcon class="size-4" />
+				donate on ko-fi
+			</a>
+		</>
+	);
+
+	if (mode === 'modal') {
+		return (
+			<Modal open onClose={onClose} title={title} footer={actions}>
+				<p class="leading-relaxed">{message}</p>
+			</Modal>
+		);
+	}
+
 	return (
-		<Modal
-			open={open}
-			onClose={onClose}
-			title="support tensearch"
-			footer={
-				<>
-					<button type="button" class={buttonGhost} onClick={onClose}>
-						maybe later
-					</button>
-					<a href="https://ko-fi.com/hulme" target="_blank" rel="noreferrer" class={buttonPrimary} onClick={onClose}>
-						<HeartIcon class="size-4" />
-						donate on ko-fi
-					</a>
-				</>
-			}
+		<aside
+			id={donationPanelId}
+			aria-labelledby="donation-panel-title"
+			class="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border border-line bg-surface p-4 shadow-xl motion-safe:animate-rise sm:right-6 sm:bottom-6 sm:left-auto sm:w-96"
+			onKeyDown={(event) => {
+				if (event.key === 'Escape') onClose();
+			}}
 		>
-			<p class="leading-relaxed">
-				tensearch is free software maintained entirely by{' '}
-				<a class="text-accent-text underline underline-offset-2 hover:no-underline" href="https://hulme.rocks/" target="_blank" rel="noreferrer">
-					one 15-year-old developer
-				</a>{' '}
-				running at a loss. if you have found it helpful in any way, please consider donating to cover the (currently)
-				small hosting cost and my personal expenses.
-			</p>
-		</Modal>
+			<div class="flex items-center justify-between gap-3">
+				<h2 id="donation-panel-title" class="font-semibold text-ink">{title}</h2>
+				<button
+					type="button"
+					onClick={onClose}
+					aria-label="dismiss donation prompt"
+					class="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted transition-colors hover:bg-surface-hover hover:text-ink"
+				>
+					<CloseIcon class="size-5" />
+				</button>
+			</div>
+			<p class="mt-1 text-sm leading-relaxed text-muted">{message}</p>
+			<div class="mt-3 flex flex-wrap justify-end gap-2">{actions}</div>
+		</aside>
 	);
 }
