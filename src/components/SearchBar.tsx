@@ -41,7 +41,8 @@ export function SearchBar({ size = 'sm', autoFocus = false, class: className = '
 			return;
 		}
 		inputRef.current?.blur();
-		route(/^[a-f0-9]{16}$/i.test(query) ? gamePath(query) : `/search/${encodeURIComponent(query)}`);
+		if (/^[a-f0-9]{16}$/i.test(query)) location.assign(gamePath(query));
+		else route(`/search/${encodeURIComponent(query)}`);
 	}
 
 	const large = size === 'lg';

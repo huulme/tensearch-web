@@ -1,9 +1,8 @@
-import { catalog, catalogIcon, findCatalogGame, gamePath } from './catalog';
+import { catalogIcon, catalogPagePath, findCatalogGame, gamePath, type CatalogPageData } from './catalog';
 import { proxiedImage } from './components/ui';
 
 export const siteOrigin = 'https://tensear.ch';
-export const catalogPath = '/games/';
-export const indexablePaths = ['/', catalogPath, ...catalog.map(({ titleId }) => gamePath(titleId))];
+export const catalogPath = catalogPagePath();
 
 type PageMetadata = {
 	title: string;
@@ -15,7 +14,7 @@ type PageMetadata = {
 	structuredData?: Record<string, unknown>;
 };
 
-export function pageMetadata(path: string, searchQuery?: string): PageMetadata {
+export function pageMetadata(path: string, searchQuery?: string, data?: CatalogPageData): PageMetadata {
 	if (path === '/') {
 		return {
 			title: 'Nintendo Switch Game Search & Title ID Lookup | tensearch',
@@ -30,25 +29,29 @@ export function pageMetadata(path: string, searchQuery?: string): PageMetadata {
 		};
 	}
 
-	if (path === '/games') {
+	const listing = data?.listing;
+	const pageNumber = listing && catalogPagePath(listing.page) === `${path}/` ? listing.page : 1;
+	if (path === '/games' || pageNumber > 1) {
 		return {
-			title: 'Nintendo Switch Game Catalog & Title IDs | tensearch',
+			title: `Nintendo Switch Game Catalog & Title IDs${pageNumber > 1 ? ` – Page ${pageNumber}` : ''} | tensearch`,
 			description: 'Browse Nintendo Switch titles with their base-game title IDs, publishers, and release dates. Open a game to check available updates and DLC sources.',
-			path: catalogPath,
+			path: catalogPagePath(pageNumber),
 		};
 	}
 
 	const gameMatch = /^\/game\/([a-f0-9]{16})$/i.exec(path);
-	const game = gameMatch && findCatalogGame(gameMatch[1]);
+	const titleId = gameMatch?.[1].toUpperCase();
+	const game = titleId && (data?.game?.titleId === titleId ? data.game : findCatalogGame(titleId));
 	if (game) {
 		const canonicalPath = gamePath(game.titleId);
-		const image = proxiedImage(catalogIcon(game), 512);
+		const icon = catalogIcon(game);
+		const image = icon ? proxiedImage(icon, 512) : undefined;
 		return {
 			title: `${game.name} – Switch Title ID, Updates & DLC | tensearch`,
 			description: `Nintendo Switch title ID for ${game.name}: ${game.titleId}. See release details and check available game, update, and DLC sources.`,
 			path: canonicalPath,
 			image,
-			imageAlt: `${game.name} cover art`,
+			imageAlt: image ? `${game.name} cover art` : undefined,
 			structuredData: {
 				'@context': 'https://schema.org',
 				'@type': 'VideoGame',
@@ -59,7 +62,8 @@ export function pageMetadata(path: string, searchQuery?: string): PageMetadata {
 				gamePlatform: 'Nintendo Switch',
 				identifier: { '@type': 'PropertyValue', propertyID: 'Nintendo Switch Title ID', value: game.titleId },
 				datePublished: game.released,
-				publisher: { '@type': 'Organization', name: game.publisher },
+				genre: game.categories?.length ? game.categories : undefined,
+				publisher: game.publisher ? { '@type': 'Organization', name: game.publisher } : undefined,
 			},
 		};
 	}

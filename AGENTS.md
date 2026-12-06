@@ -8,7 +8,7 @@ Guidance and instructions for AI agents and automated contributors working on **
 
 **tensearch** is a fast, lightweight search engine and aggregator for Nintendo Switch games, TitleIDs, updates, DLCs, and download host sources.
 
-* **Repository:** `huulme/tensearch`
+* **Repository:** `huulme/tensearch-web`
 * **Live Site:** https://tensear.ch
 * **Backend API:** `https://api.tensear.ch`
 
@@ -32,6 +32,8 @@ Guidance and instructions for AI agents and automated contributors working on **
 * `npm run preview`: Serve the production build locally for verification.
 
 Always run `npm run build` after making changes to ensure TypeScript compilation and Vite bundling succeed without errors.
+
+Production builds read the public `/catalog` endpoint to prerender game and catalog pages and generate the sitemap. For local builds without network access, set `CATALOG_OFFLINE=1` to use only the built-in game profiles.
 
 ---
 

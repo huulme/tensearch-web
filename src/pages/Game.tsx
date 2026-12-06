@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useContext, useEffect, useState } from 'preact/hooks';
 import { useRoute } from 'preact-iso';
 import { catalogIcon, findCatalogGame, gamePath, type CatalogGame } from '../catalog';
+import { CatalogData } from '../catalog-data';
 import {
 	ArrowLeftIcon,
 	CheckIcon,
@@ -98,12 +99,13 @@ function formatDate(value: unknown): string | null {
 export function Game() {
 	const { params } = useRoute();
 	const titleId = params.q ?? '';
+	const game = useContext(CatalogData)?.game;
 	if (titleId && !/^[a-f0-9]{16}$/i.test(titleId)) return <NotFound />;
-	return <GameDetails key={titleId} titleId={titleId} />;
+	const profile = game?.titleId === titleId.toUpperCase() ? game : findCatalogGame(titleId);
+	return <GameDetails key={titleId} titleId={titleId} featured={profile} />;
 }
 
-function GameDetails({ titleId }: { titleId: string }) {
-	const featured = findCatalogGame(titleId);
+function GameDetails({ titleId, featured }: { titleId: string; featured?: CatalogGame }) {
 	const [data, setData] = useState<GameResponse | null>(null);
 	const [error, setError] = useState<string | null>(null);
 
@@ -172,13 +174,13 @@ function GameDetails({ titleId }: { titleId: string }) {
 		<section class="mx-auto max-w-4xl py-6">
 			<div class="flex items-baseline justify-between gap-3">
 				<BackLink />
-				<a href={catalogPath} class="text-sm font-medium text-accent-text hover:underline">Nintendo Switch game catalog</a>
+				<a href={catalogPath} target="_top" class="text-sm font-medium text-accent-text hover:underline">Nintendo Switch game catalog</a>
 			</div>
 			<GameHero
 				name={featured?.name ?? data?.query ?? titleId}
 				titleId={featured?.titleId ?? (data?.titleId || titleId)}
-				iconUrl={featured ? catalogIcon(featured) : data?.iconUrl}
-				bannerUrl={data?.bannerUrl}
+				iconUrl={(featured && catalogIcon(featured)) ?? data?.iconUrl}
+				bannerUrl={featured?.bannerUrl ?? data?.bannerUrl}
 				featured={featured}
 			/>
 
@@ -280,10 +282,15 @@ function GameHero({ name, titleId, iconUrl, bannerUrl, featured }: GameHeroProps
 			</div>
 			{featured && (
 				<div class="border-t border-line px-5 py-4 text-sm sm:px-6">
-					<p class="text-ink">{featured.summary}</p>
-					<p class="mt-2 text-muted">
-						Published by {featured.publisher} · Switch release: <time dateTime={featured.released}>{featured.released}</time>
-					</p>
+					{featured.summary && <p class="text-ink">{featured.summary}</p>}
+					{(featured.publisher || featured.released) && (
+						<p class="mt-2 text-muted">
+							{featured.publisher && `Published by ${featured.publisher}`}
+							{featured.publisher && featured.released && ' · '}
+							{featured.released && <>Switch release: <time dateTime={featured.released}>{featured.released}</time></>}
+						</p>
+					)}
+					{!!featured.categories?.length && <p class="mt-2 text-muted">Genres: {featured.categories.join(', ')}</p>}
 				</div>
 			)}
 		</div>

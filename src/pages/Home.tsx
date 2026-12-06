@@ -43,7 +43,7 @@ export function Home() {
 					A title ID is a 16-character hexadecimal identifier. Start with a game name to find its base-game
 					title ID, or paste an ID into the search box to go directly to that title.
 				</p>
-				<a href={catalogPath} class="mt-3 inline-block font-semibold text-accent-text hover:underline">
+				<a href={catalogPath} target="_top" class="mt-3 inline-block font-semibold text-accent-text hover:underline">
 					Browse the Nintendo Switch game catalog
 				</a>
 			</section>

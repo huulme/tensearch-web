@@ -1,10 +1,23 @@
 export type CatalogGame = {
 	titleId: string;
 	name: string;
-	released: string;
-	publisher: string;
-	icon: string;
-	summary: string;
+	released?: string;
+	publisher?: string;
+	icon?: string;
+	bannerUrl?: string;
+	summary?: string;
+	categories?: string[];
+};
+
+export type CatalogListing = {
+	page: number;
+	pageCount: number;
+	games: Pick<CatalogGame, 'titleId' | 'name' | 'publisher' | 'released'>[];
+};
+
+export type CatalogPageData = {
+	game?: CatalogGame;
+	listing?: CatalogListing;
 };
 
 export const catalog: CatalogGame[] = [
@@ -193,7 +206,12 @@ export function findCatalogGame(titleId: string) {
 }
 
 export function catalogIcon(game: CatalogGame) {
+	if (!game.icon || game.icon.startsWith('https://')) return game.icon;
 	return `https://img-eshop.cdn.nintendo.net/i/${game.icon}`;
+}
+
+export function catalogPagePath(page = 1) {
+	return page === 1 ? '/games/' : `/games/page/${page}/`;
 }
 
 export function gamePath(titleId: string) {

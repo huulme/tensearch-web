@@ -1,12 +1,22 @@
 import renderToString from 'preact-render-to-string';
+import snapshot from 'virtual:catalog-snapshot';
 import { App } from './App';
 import { headTags, pageMetadata } from './seo';
 
 export function prerender({ url }: { url: string }) {
 	const path = url.replace(/\/+$/, '') || '/';
-	const page = pageMetadata(path);
+	const data = snapshot[url];
+	const page = pageMetadata(path, undefined, data);
+	const tags = headTags(page);
+	if (data) {
+		tags.push({
+			type: 'script',
+			props: { id: 'catalog-page-data', type: 'application/json' },
+			children: JSON.stringify(data).replace(/</g, '\\u003c'),
+		});
+	}
 	return {
-		html: path === '/lookup' ? '' : renderToString(<><App /><template data-prerendered-path={path} /></>),
-		head: { title: page.title, elements: new Set(headTags(page)) },
+		html: path === '/lookup' ? '' : renderToString(<><App pageData={data} /><template data-prerendered-path={path} /></>),
+		head: { title: page.title, elements: new Set(tags) },
 	};
 }

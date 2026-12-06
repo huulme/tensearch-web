@@ -126,6 +126,7 @@ function Listing({ item, index }: { item: TitledbItem; index: number }) {
 	return (
 		<a
 			href={gamePath(titleId)}
+			target="_top"
 			style={{ animationDelay: `${Math.min(index, 15) * 30}ms` }}
 			class="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition-all animate-rise hover:-translate-y-1 hover:border-line-strong hover:shadow-xl hover:shadow-accent/10"
 		>
