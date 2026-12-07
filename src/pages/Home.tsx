@@ -16,7 +16,7 @@ export function Home() {
 		<section class="relative flex flex-col items-center pt-20 pb-10 text-center sm:pt-28">
 
 			<h1 class="text-5xl font-extrabold tracking-tight text-ink sm:text-6xl animate-rise">
-				Nintendo Switch <span class="text-accent-text">game search</span>
+				ten<span class="text-accent-text">search</span>
 			</h1>
 			<p class="mt-4 max-w-xl text-balance text-muted sm:text-lg animate-rise">
 				Find Nintendo Switch games by name or title ID and check available base game, update, and DLC sources.
