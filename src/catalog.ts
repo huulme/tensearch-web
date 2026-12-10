@@ -70,6 +70,14 @@ export const catalog: CatalogGame[] = [
 		summary: 'Princess Zelda uses the Tri Rod to recreate objects and monsters as echoes, which help her cross obstacles and solve puzzles in Hyrule.',
 	},
 	{
+		titleId: '01000B900D8B0000',
+		name: 'Cadence of Hyrule: Crypt of the NecroDancer Featuring The Legend of Zelda',
+		released: '2019-06-13',
+		publisher: 'Nintendo',
+		icon: '1972ebb4a507e7d83c7d4592ae4702ebdc5bf3738659644bc29c243b144782ee.jpg',
+		summary: 'Explore a randomly generated Hyrule as Link, Zelda, or Cadence, timing movement and combat to remixes of music from The Legend of Zelda.',
+	},
+	{
 		titleId: '0100A3D008C5C000',
 		name: 'Pokémon Scarlet',
 		released: '2022-11-18',
