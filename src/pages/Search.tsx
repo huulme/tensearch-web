@@ -1,71 +1,31 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { useRoute } from 'preact-iso';
-import { gamePath } from '../catalog';
+import { catalogIcon, gamePath, searchGames, searchIndexPath, type SearchGame } from '../catalog';
 import { SearchIcon, WarningIcon } from '../components/Icons';
-import { Status, proxiedImage } from '../components/ui';
+import { Status, buttonGhost, proxiedImage } from '../components/ui';
 
-type TitledbItem = {
-	name: string;
-	publisher: string;
-	id: string;
-	titleId: string;
-	iconUrl: string | null;
-	releaseDate?: number | null;
-};
+const pageSize = 25;
+let index: Promise<SearchGame[]> | undefined;
 
-type TitledbResponse = {
-	results?: TitledbItem[];
-};
-
-function releaseYear(date: number | null | undefined): string | null {
-	if (!date) return null;
-	const year = String(date).slice(0, 4);
-	return /^\d{4}$/.test(year) ? year : null;
+function loadIndex() {
+	index ??= fetch(searchIndexPath)
+		.then(async res => {
+			if (!res.ok) throw new Error(`request failed (${res.status})`);
+			const games = await res.json();
+			if (!Array.isArray(games)) throw new Error('invalid search index');
+			return games as SearchGame[];
+		})
+		.catch(error => {
+			index = undefined;
+			throw error;
+		});
+	return index;
 }
 
 export function Search() {
 	const { params, query } = useRoute();
-	const q = params.q ?? query.q?.trim() ?? '';
-	const [items, setItems] = useState<TitledbItem[]>([]);
-	const [loading, setLoading] = useState(false);
-	const [error, setError] = useState<string | null>(null);
-
-	useEffect(() => {
-		if (!q) {
-			setItems([]);
-			setError(null);
-			setLoading(false);
-			return;
-		}
-
-		let cancelled = false;
-		setLoading(true);
-		setError(null);
-
-		fetch(`https://api.tensear.ch/titledb?query=${encodeURIComponent(q)}`)
-			.then((res) => {
-				if (!res.ok) throw new Error(`request failed (${res.status})`);
-				return res.json() as Promise<TitledbResponse>;
-			})
-			.then((data) => {
-				if (!cancelled) setItems(data.results ?? []);
-			})
-			.catch((err: unknown) => {
-				if (!cancelled) {
-					setItems([]);
-					setError(err instanceof Error ? err.message : 'search failed');
-				}
-			})
-			.finally(() => {
-				if (!cancelled) setLoading(false);
-			});
-
-		return () => {
-			cancelled = true;
-		};
-	}, [q]);
-
+	const q = (params.q ?? query.q ?? '').trim();
 	if (!q) {
 		return (
 			<Status icon={<SearchIcon class="size-7" />} title="search for a game">
@@ -73,6 +33,28 @@ export function Search() {
 			</Status>
 		);
 	}
+	return <Results key={q} q={q} />;
+}
+
+function Results({ q }: { q: string }) {
+	const [items, setItems] = useState<SearchGame[] | null>(null);
+	const [limit, setLimit] = useState(pageSize);
+	const [error, setError] = useState<string | null>(null);
+
+	useEffect(() => {
+		let cancelled = false;
+		loadIndex()
+			.then(games => {
+				if (!cancelled) setItems(searchGames(games, q));
+			})
+			.catch((err: unknown) => {
+				if (!cancelled) setError(err instanceof Error ? err.message : 'search failed');
+			});
+
+		return () => {
+			cancelled = true;
+		};
+	}, [q]);
 
 	if (error) {
 		return (
@@ -88,14 +70,14 @@ export function Search() {
 				<h1 class="min-w-0 truncate text-2xl font-bold tracking-tight text-ink">
 					<span class="text-muted font-medium">results for </span>“{q}”
 				</h1>
-				{!loading && (
+				{items && (
 					<span class="shrink-0 text-sm text-muted">
 						{items.length} {items.length === 1 ? 'game' : 'games'}
 					</span>
 				)}
 			</div>
 
-			{loading ? (
+			{!items ? (
 				<Grid>
 					{Array.from({ length: 10 }, (_, i) => (
 						<SkeletonCard key={i} />
@@ -107,10 +89,17 @@ export function Search() {
 				</Status>
 			) : (
 				<Grid>
-					{items.map((item, i) => (
-						<Listing key={item.titleId ?? item.id} item={item} index={i} />
+					{items.slice(0, limit).map((item, i) => (
+						<Listing key={item.titleId} item={item} index={i} />
 					))}
 				</Grid>
+			)}
+			{items && items.length > limit && (
+				<div class="mt-6 text-center">
+					<button class={buttonGhost} type="button" onClick={() => setLimit(limit + pageSize)}>
+						show more games
+					</button>
+				</div>
 			)}
 		</section>
 	);
@@ -120,20 +109,20 @@ function Grid({ children }: { children: ComponentChildren }) {
 	return <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">{children}</div>;
 }
 
-function Listing({ item, index }: { item: TitledbItem; index: number }) {
-	const titleId = item.titleId ?? item.id;
-	const year = releaseYear(item.releaseDate);
+function Listing({ item, index }: { item: SearchGame; index: number }) {
+	const icon = catalogIcon(item);
+	const year = item.released?.slice(0, 4);
 	return (
 		<a
-			href={gamePath(titleId)}
+			href={gamePath(item.titleId)}
 			target="_top"
 			style={{ animationDelay: `${Math.min(index, 15) * 30}ms` }}
 			class="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition-all animate-rise hover:-translate-y-1 hover:border-line-strong hover:shadow-xl hover:shadow-accent/10"
 		>
 			<div class="aspect-square overflow-hidden bg-surface-hover">
-				{item.iconUrl ? (
+				{icon ? (
 					<img
-						src={proxiedImage(item.iconUrl, 512)}
+						src={proxiedImage(icon, 512)}
 						alt=""
 						loading="lazy"
 						class="size-full object-cover transition-transform duration-300 group-hover:scale-105"
@@ -150,7 +139,7 @@ function Listing({ item, index }: { item: TitledbItem; index: number }) {
 				</h2>
 				<p class="mt-auto truncate text-xs text-muted">
 					{item.publisher}
-					{year && <span> · {year}</span>}
+					{item.publisher && year && ' · '}{year}
 				</p>
 			</div>
 		</a>

@@ -1,6 +1,7 @@
 import renderToString from 'preact-render-to-string';
 import snapshot from 'virtual:catalog-snapshot';
 import { App } from './App';
+import { serializePageData } from './catalog';
 import { headTags, pageMetadata } from './seo';
 
 export function prerender({ url }: { url: string }) {
@@ -21,7 +22,7 @@ export function prerender({ url }: { url: string }) {
 		tags.push({
 			type: 'script',
 			props: { id: 'catalog-page-data', type: 'application/json' },
-			children: JSON.stringify(data).replace(/</g, '\\u003c'),
+			children: serializePageData(data),
 		});
 	}
 	return {

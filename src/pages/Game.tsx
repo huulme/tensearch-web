@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState } from 'preact/hooks';
 import { useRoute } from 'preact-iso';
-import { catalogIcon, findCatalogGame, gamePath, type CatalogGame } from '../catalog';
+import { catalogIcon, type CatalogGame } from '../catalog';
 import { CatalogData } from '../catalog-data';
 import {
 	ArrowLeftIcon,
@@ -13,7 +13,7 @@ import {
 	WarningIcon,
 } from '../components/Icons';
 import { Status, proxiedImage } from '../components/ui';
-import { catalogPath, pageMetadata, updatePageHead } from '../seo';
+import { catalogPath } from '../seo';
 import { NotFound } from './_404';
 
 type GameLink = {
@@ -35,17 +35,12 @@ type HostSource = {
 	[key: string]: unknown;
 };
 
-type GameResponse = {
+type SourceResponse = {
 	titleId: string;
-	query: string;
-	iconUrl: string | null;
-	bannerUrl: string | null;
 	hosts: Record<string, HostSource | null>;
 };
 
-type ErrorResponse = {
-	error: string;
-};
+const apiOrigin = import.meta.env.VITE_API_ORIGIN || 'https://api.tensear.ch';
 
 const SUBSECTIONS = [
 	{ key: 'base', label: 'base game' },
@@ -98,70 +93,39 @@ function formatDate(value: unknown): string | null {
 
 export function Game() {
 	const { params } = useRoute();
-	const titleId = params.q ?? '';
 	const game = useContext(CatalogData)?.game;
-	if (titleId && !/^[a-f0-9]{16}$/i.test(titleId)) return <NotFound />;
-	const profile = game?.titleId === titleId.toUpperCase() ? game : findCatalogGame(titleId);
-	return <GameDetails key={titleId} titleId={titleId} featured={profile} />;
-}
-
-function GameDetails({ titleId, featured }: { titleId: string; featured?: CatalogGame }) {
-	const [data, setData] = useState<GameResponse | null>(null);
-	const [error, setError] = useState<string | null>(null);
-
-	useEffect(() => {
-		if (!titleId) return;
-
-		let cancelled = false;
-
-		fetch(`https://api.tensear.ch/search?titleId=${encodeURIComponent(titleId)}`)
-			.then(async (res) => {
-				const body = await res.json().catch(() => null);
-				if (!res.ok || !body?.query) {
-					throw new Error((body as ErrorResponse | null)?.error ?? `request failed (${res.status})`);
-				}
-				return body as GameResponse;
-			})
-			.then((game) => {
-				if (!cancelled) setData(game);
-			})
-			.catch((err: unknown) => {
-				if (!cancelled) setError(err instanceof Error ? err.message : 'failed to load links');
-			});
-
-		return () => {
-			cancelled = true;
-		};
-	}, [titleId]);
-
-	useEffect(() => {
-		if (featured) return;
-		if (data) {
-			updatePageHead({
-				title: `${data.query} – Switch Title ID, Updates & DLC | tensearch`,
-				description: `Nintendo Switch title ID for ${data.query}: ${titleId.toUpperCase()}. Check available game, update, and DLC sources.`,
-				path: gamePath(titleId),
-				image: data.iconUrl ? proxiedImage(data.iconUrl, 512) : undefined,
-				imageAlt: data.iconUrl ? `${data.query} cover art` : undefined,
-			});
-		} else if (error) {
-			updatePageHead({ ...pageMetadata(gamePath(titleId).slice(0, -1)), robots: 'noindex,follow' });
-		}
-	}, [featured, data, error, titleId]);
-
-	if (!titleId) {
+	if (!params.q) {
 		return (
 			<Status icon={<SearchIcon class="size-7" />} title="no game selected">
 				search for a game first, then pick it from the results.
 			</Status>
 		);
 	}
+	if (!game || game.titleId !== params.q.toUpperCase()) return <NotFound />;
+	return <GameDetails key={game.titleId} game={game} />;
+}
 
-	if (!featured && !data) {
-		return error ? (
-			<Status icon={<WarningIcon class="size-7" />} title={`couldn't load ${titleId}`}>{error}</Status>
-		) : <GameSkeleton titleId={titleId} />;
-	}
+function GameDetails({ game }: { game: CatalogGame }) {
+	const { titleId, name } = game;
+	const [data, setData] = useState<SourceResponse | null>(null);
+	const [error, setError] = useState<string | null>(null);
+
+	useEffect(() => {
+		const controller = new AbortController();
+		const params = new URLSearchParams({ titleId, title: name });
+		fetch(`${apiOrigin}/search?${params}`, { signal: controller.signal })
+			.then(async (res) => {
+				const body = await res.json().catch(() => null);
+				if (!res.ok || body?.titleId !== titleId || !body.hosts || typeof body.hosts !== 'object') {
+					throw new Error(body?.error ?? `request failed (${res.status})`);
+				}
+				if (!controller.signal.aborted) setData(body);
+			})
+			.catch((err: unknown) => {
+				if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'failed to load links');
+			});
+		return () => controller.abort();
+	}, [titleId, name]);
 
 	const hostEntries = Object.entries(data?.hosts ?? {}).filter(
 		(entry): entry is [string, HostSource] => entry[1] != null && typeof entry[1] === 'object',
@@ -176,13 +140,7 @@ function GameDetails({ titleId, featured }: { titleId: string; featured?: Catalo
 				<BackLink />
 				<a href={catalogPath} target="_top" class="text-sm font-medium text-accent-text hover:underline">Nintendo Switch game catalog</a>
 			</div>
-			<GameHero
-				name={featured?.name ?? data?.query ?? titleId}
-				titleId={featured?.titleId ?? (data?.titleId || titleId)}
-				iconUrl={(featured && catalogIcon(featured)) ?? data?.iconUrl}
-				bannerUrl={featured?.bannerUrl ?? data?.bannerUrl}
-				featured={featured}
-			/>
+			<GameHero game={game} />
 
 			<h2 class="mt-8 text-xl font-bold text-ink">Base game, updates, and DLC sources</h2>
 			{error ? (
@@ -241,15 +199,9 @@ function BackLink() {
 	);
 }
 
-type GameHeroProps = {
-	name: string;
-	titleId: string;
-	iconUrl?: string | null;
-	bannerUrl?: string | null;
-	featured?: CatalogGame;
-};
-
-function GameHero({ name, titleId, iconUrl, bannerUrl, featured }: GameHeroProps) {
+function GameHero({ game }: { game: CatalogGame }) {
+	const { name, titleId, bannerUrl, publisher, released, summary, categories } = game;
+	const iconUrl = catalogIcon(game);
 	return (
 		<div class="overflow-hidden rounded-3xl border border-line bg-surface animate-rise">
 			<div class="relative h-40 bg-linear-to-br from-accent/20 to-surface-hover sm:h-64">
@@ -280,17 +232,17 @@ function GameHero({ name, titleId, iconUrl, bannerUrl, featured }: GameHeroProps
 					</div>
 				</div>
 			</div>
-			{featured && (
+			{!!(summary || publisher || released || categories?.length) && (
 				<div class="border-t border-line px-5 py-4 text-sm sm:px-6">
-					{featured.summary && <p class="text-ink">{featured.summary}</p>}
-					{(featured.publisher || featured.released) && (
+					{summary && <p class="text-ink">{summary}</p>}
+					{(publisher || released) && (
 						<p class="mt-2 text-muted">
-							{featured.publisher && `Published by ${featured.publisher}`}
-							{featured.publisher && featured.released && ' · '}
-							{featured.released && <>Switch release: <time dateTime={featured.released}>{featured.released}</time></>}
+							{publisher && `Published by ${publisher}`}
+							{publisher && released && ' · '}
+							{released && <>Switch release: <time dateTime={released}>{released}</time></>}
 						</p>
 					)}
-					{!!featured.categories?.length && <p class="mt-2 text-muted">Genres: {featured.categories.join(', ')}</p>}
+					{!!categories?.length && <p class="mt-2 text-muted">Genres: {categories.join(', ')}</p>}
 				</div>
 			)}
 		</div>
@@ -427,29 +379,5 @@ function MirrorList({ links }: { links: GameLink[] }) {
 				);
 			})}
 		</ul>
-	);
-}
-
-function GameSkeleton({ titleId }: { titleId: string }) {
-	return (
-		<section class="mx-auto max-w-4xl py-6" aria-busy="true" aria-label={`loading links for ${titleId}`}>
-			<div class="mb-4 h-7 w-16" />
-			<div class="overflow-hidden rounded-3xl border border-line bg-surface">
-				<div class="h-40 animate-pulse bg-surface-hover sm:h-64" />
-				<div class="flex flex-col gap-4 px-5 pb-5 sm:flex-row sm:items-end sm:px-6 sm:pb-6 -mt-14 sm:-mt-16 relative">
-					<div class="size-24 shrink-0 animate-pulse rounded-2xl border-4 border-surface bg-surface-hover sm:size-32" />
-					<div class="flex flex-1 flex-col gap-3">
-						<div class="h-7 w-2/3 animate-pulse rounded-lg bg-surface-hover" />
-						<div class="h-6 w-48 animate-pulse rounded-lg bg-surface-hover" />
-					</div>
-				</div>
-			</div>
-			<p class="mt-6 text-center text-sm text-muted">searching hosts for {titleId}…</p>
-			<div class="mt-4 flex flex-col gap-5">
-				{[0, 1].map((i) => (
-					<div key={i} class="h-48 animate-pulse rounded-2xl border border-line bg-surface" />
-				))}
-			</div>
-		</section>
 	);
 }

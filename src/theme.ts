@@ -3,6 +3,7 @@ export type ThemePreference = 'system' | 'light' | 'dark';
 const STORAGE_KEY = 'tensearch:theme';
 
 export function getThemePreference(): ThemePreference {
+	if (typeof window === 'undefined') return 'system';
 	try {
 		const stored = localStorage.getItem(STORAGE_KEY);
 		if (stored === 'light' || stored === 'dark') return stored;

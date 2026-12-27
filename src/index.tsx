@@ -19,11 +19,12 @@ const root = document.getElementById('app');
 if (root && hasValidPath(location.pathname)) {
 	const path = location.pathname.replace(/\/+$/, '') || '/';
 	const prerenderedPath = root.querySelector('template[data-prerendered-path]')?.getAttribute('data-prerendered-path');
+	const data = document.getElementById('catalog-page-data')?.textContent;
+	const app = <App pageData={data ? JSON.parse(data) : undefined} />;
 	if (prerenderedPath === path) {
-		const data = document.getElementById('catalog-page-data')?.textContent;
-		hydrate(<App pageData={data ? JSON.parse(data) : undefined} />, root);
+		hydrate(app, root);
 	} else {
 		root.replaceChildren();
-		render(<App />, root);
+		render(app, root);
 	}
 }

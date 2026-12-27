@@ -30,10 +30,13 @@ Guidance and instructions for AI agents and automated contributors working on **
 * `npm run dev:host`: Launch Vite development server accessible across local network.
 * `npm run build`: Compile and bundle production assets to `dist/`.
 * `npm run preview`: Serve the production build locally for verification.
+* `npm test`: Run catalog and routing tests with Node.js 22.18+.
 
 Always run `npm run build` after making changes to ensure TypeScript compilation and Vite bundling succeed without errors.
 
-Production builds read the public `/catalog` endpoint to prerender game and catalog pages and generate the sitemap. For local builds without network access, set `CATALOG_OFFLINE=1` to use only the built-in game profiles.
+The web build and dev server read `US.en.json` directly from `blawar/titledb`. Set `TITLEDB_RAW_BASE` to override the download directory, `TITLEDB_FILE` to use a local dump, or `CATALOG_OFFLINE=1` to read `.catalog/US.en.json`. Preview serves the existing build without downloading data. `VITE_API_ORIGIN=http://127.0.0.1:8787` points source lookups at a local Worker.
+
+`scripts/catalog.ts` builds the game pages, paginated listings, search index and sitemap routes from the same set of base games. Exclude updates, DLC, demos, Switch 2 games and any game whose name contains “hentai” (case insensitive). Keep every other eligible title ID, including records with sparse metadata. Check the total file count against Cloudflare Pages’ 20,000-file free-plan limit when changing the output.
 
 ---
 
@@ -96,13 +99,11 @@ Always use these semantic classes instead of arbitrary hardcoded hex or default 
   * Icon: `https://wsrv.nl?url=${encodeURIComponent(iconUrl)}&output=webp&w=256` (or `512`)
   * Banner: `https://wsrv.nl?url=${encodeURIComponent(bannerUrl)}&output=webp&w=1280`
 
-### External APIs
-1. **TitleDB Search:**
-   * Endpoint: `https://api.tensear.ch/titledb?query={query}`
-   * Returns: `{ results?: Array<{ name: string; publisher: string; id: string; titleId: string; iconUrl: string | null }> }`
-2. **Game Download Links:**
-   * Endpoint: `https://api.tensear.ch/search?titleid={titleId}`
-   * Returns: `{ titleId, query, iconUrl, bannerUrl, hosts: Record<string, HostSource> }`
+### Search and source lookup
+1. **Game search:** Load the same-origin `/search-index.json` on the first search. Game links and title ID submissions navigate to `/game/{TITLE_ID}/` to load the generated HTML and embedded metadata.
+2. **Game download links:**
+   * Endpoint: `https://api.tensear.ch/search?titleId={titleId}&title={title}` (use `URLSearchParams`)
+   * Returns: `{ titleId, hosts: Record<string, HostSource> }`
    * `HostSource` contains `base`, `update` (with optional `version` and `part` numbers), `dlc`, `notes`, and `error`.
 
 ### Clean UI & State Handling

@@ -1,4 +1,4 @@
-import { catalogIcon, catalogPagePath, findCatalogGame, gamePath, type CatalogPageData } from './catalog';
+import { catalogIcon, catalogPagePath, gamePath, type CatalogPageData } from './catalog';
 import { proxiedImage } from './components/ui';
 
 export const siteOrigin = 'https://tensear.ch';
@@ -10,7 +10,6 @@ type PageMetadata = {
 	path?: string;
 	image?: string;
 	imageAlt?: string;
-	robots?: string;
 	structuredData?: Record<string, unknown>;
 };
 
@@ -41,8 +40,8 @@ export function pageMetadata(path: string, searchQuery?: string, data?: CatalogP
 
 	const gameMatch = /^\/game\/([a-f0-9]{16})$/i.exec(path);
 	const titleId = gameMatch?.[1].toUpperCase();
-	const game = titleId && (data?.game?.titleId === titleId ? data.game : findCatalogGame(titleId));
-	if (game) {
+	const game = data?.game;
+	if (game && game.titleId === titleId) {
 		const canonicalPath = gamePath(game.titleId);
 		const icon = catalogIcon(game);
 		const image = icon ? proxiedImage(icon, 512) : undefined;
@@ -75,11 +74,10 @@ export function pageMetadata(path: string, searchQuery?: string, data?: CatalogP
 		};
 	}
 
-	if (gameMatch || path === '/game' || path === '/lookup' || path === '/lookup.html') {
+	if (path === '/game' || path === '/lookup' || path === '/lookup.html') {
 		return {
-			title: gameMatch ? `Switch Title ID ${gameMatch[1].toUpperCase()} | tensearch` : 'Nintendo Switch Game Lookup | tensearch',
+			title: 'Nintendo Switch Game Lookup | tensearch',
 			description: 'Look up a Nintendo Switch title and check available game, update, and DLC sources.',
-			robots: gameMatch || path === '/lookup' ? '' : 'noindex,follow',
 		};
 	}
 
@@ -97,7 +95,7 @@ export function headTags(page: PageMetadata): HeadTag[] {
 		props: { 'data-seo': '', [key.startsWith('og:') ? 'property' : 'name']: key, content },
 	});
 	const tags = [meta('description', page.description)];
-	if (!page.path) return page.robots === '' ? tags : [...tags, meta('robots', page.robots ?? 'noindex,follow')];
+	if (!page.path) return [...tags, meta('robots', 'noindex,follow')];
 
 	const url = `${siteOrigin}${page.path}`;
 	const image = page.image ?? `${siteOrigin}/social-card.png`;

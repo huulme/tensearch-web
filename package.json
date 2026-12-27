@@ -4,6 +4,7 @@
 	"scripts": {
 		"dev": "vite",
 		"dev:host": "vite --host",
+		"test": "node --test \"test/*.test.ts\"",
 	    "lint": "oxlint",
     	"lint:fix": "oxlint --fix",
 		"build": "vite build",

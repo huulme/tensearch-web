@@ -1,16 +1,21 @@
 import { defineConfig, normalizePath, type UserConfig } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 import preact from '@preact/preset-vite';
+import { readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { searchIndexPath, serializePageData } from './src/catalog';
 import { siteOrigin } from './src/seo';
-import { buildCatalog } from './scripts/catalog';
+import { loadCatalog } from './scripts/catalog';
 
 const prerenderScript = fileURLToPath(new URL('./src/prerender.tsx', import.meta.url));
 const snapshotModule = 'virtual:catalog-snapshot';
 
-export default defineConfig(async ({ command }): Promise<UserConfig> => {
-	const snapshot = command === 'build' ? await buildCatalog(process.env.CATALOG_OFFLINE === '1') : {};
+export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> => {
+	const catalog = isPreview ? undefined : await loadCatalog();
+	const snapshot = catalog?.pages ?? {};
+	const searchIndex = JSON.stringify(catalog?.index);
 	const paths = Object.keys(snapshot);
+	if (catalog) console.log(`TitleDB: ${catalog.index.length} games, ${catalog.pageCount} listing pages.`);
 
 	return {
 		logLevel: command === 'build' ? 'warn' : 'info',
@@ -28,13 +33,33 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => {
 				},
 			}),
 			{
+				name: 'catalog-dev',
+				apply: 'serve',
+				configureServer(server) {
+					server.middlewares.use(searchIndexPath, (_req, res) => {
+						res.setHeader('Content-Type', 'application/json');
+						res.end(searchIndex);
+					});
+				},
+				transformIndexHtml(_html, ctx) {
+					const path = new URL(ctx.originalUrl ?? ctx.path, siteOrigin).pathname.replace(/\/+$/, '');
+					const data = snapshot[`${path}/`];
+					if (data) return [{
+						tag: 'script',
+						attrs: { id: 'catalog-page-data', type: 'application/json' },
+						children: serializePageData(data),
+					}];
+				},
+			},
+			{
 				name: 'catalog-snapshot',
 				apply: 'build',
 				resolveId(id) {
 					if (id === snapshotModule) return `\0${id}`;
 				},
 				load(id) {
-					if (id === `\0${snapshotModule}`) return `export default ${JSON.stringify(snapshot)};`;
+					// Keep the full snapshot out of Rollup's syntax tree and the browser bundle.
+					if (id === `\0${snapshotModule}`) return `export default JSON.parse(${JSON.stringify(JSON.stringify(snapshot))});`;
 				},
 				generateBundle: {
 					order: 'post',
@@ -42,6 +67,7 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => {
 						for (const [filename, output] of Object.entries(bundle)) {
 							if (output.type === 'chunk' && output.facadeModuleId === normalizePath(prerenderScript)) delete bundle[filename];
 						}
+						this.emitFile({ type: 'asset', fileName: searchIndexPath.slice(1), source: searchIndex });
 						const urls = ['/', ...paths].map(path => `\t<url><loc>${siteOrigin}${path}</loc></url>`).join('\n');
 						this.emitFile({
 							type: 'asset',
@@ -49,6 +75,13 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => {
 							source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`,
 						});
 					},
+				},
+				async writeBundle({ dir }) {
+					if (!dir) return;
+					const entries = await readdir(dir, { recursive: true, withFileTypes: true });
+					const files = entries.filter(entry => entry.isFile()).length;
+					console.log(`Build output: ${files} files (Cloudflare Pages free plan: 20,000).`);
+					if (files > 20_000) this.warn('Build exceeds the Cloudflare Pages free plan file limit.');
 				},
 			},
 		],

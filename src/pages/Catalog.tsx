@@ -1,25 +1,22 @@
 import { useContext } from 'preact/hooks';
 import { useRoute } from 'preact-iso';
-import { catalog, catalogPagePath, gamePath } from '../catalog';
+import { catalogPagePath, gamePath } from '../catalog';
 import { CatalogData } from '../catalog-data';
 import { NotFound } from './_404';
-
-const sortedGames = [...catalog].sort((a, b) => a.name.localeCompare(b.name, 'en'));
 
 export function Catalog() {
 	const { params } = useRoute();
 	const page = params.page ? Number(params.page) : 1;
 	const listing = useContext(CatalogData)?.listing;
-	if (params.page && (page < 2 || listing?.page !== page)) return <NotFound />;
+	if (!listing || listing.page !== page || (params.page && page < 2)) return <NotFound />;
 
-	const games = listing?.games ?? sortedGames;
-	const pageCount = listing?.pageCount ?? 1;
+	const { games, pageCount } = listing;
 	return (
 		<section class="mx-auto max-w-4xl py-10">
 			<h1 class="text-3xl font-bold tracking-tight text-ink sm:text-4xl">Nintendo Switch game catalog</h1>
 			<p class="mt-3 max-w-2xl text-muted">
 				Browse Nintendo Switch games by name and find their base-game title IDs.
-				Use the search bar to look up a title that isn’t listed here.
+				Use the search bar to find a game by name or title ID.
 			</p>
 			{pageCount > 1 && <Pagination page={page} pageCount={pageCount} position="top" />}
 			<ul class="mt-8 grid gap-3 sm:grid-cols-2">

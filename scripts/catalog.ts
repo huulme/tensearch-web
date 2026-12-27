@@ -1,20 +1,9 @@
-import { catalog, catalogPagePath, gamePath, type CatalogGame, type CatalogPageData } from '../src/catalog';
+import { readFile } from 'node:fs/promises';
+import { catalogPagePath, gamePath, iconOrigin, type CatalogGame, type CatalogPageData, type SearchGame } from '../src/catalog.ts';
 
-// Leave room under the Cloudflare Pages file limit for assets and catalog listings.
-const maxGames = 17_000;
-const titlesPerPage = 120;
-const titleIdPattern = /^[0-9A-F]{16}$/;
-
-type CatalogRow = {
-	titleId: string;
-	name: string;
-	publisher: string | null;
-	releaseDate: string | null;
-	intro: string | null;
-	categories: string[] | null;
-	iconUrl: string | null;
-	bannerUrl: string | null;
-};
+// Keep the listing count small enough for Cloudflare Pages' 20,000-file limit.
+const titlesPerPage = 300;
+const rawBase = 'https://raw.githubusercontent.com/blawar/titledb/master';
 
 function text(value: unknown, maxLength: number) {
 	if (typeof value !== 'string') return undefined;
@@ -33,72 +22,80 @@ function imageUrl(value: unknown) {
 }
 
 function releaseDate(value: unknown) {
-	if (typeof value !== 'string' || !/^\d{8}$/.test(value)) return undefined;
-	const iso = `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6)}`;
-	const date = new Date(`${iso}T00:00:00Z`);
-	if (!Number.isNaN(date.getTime()) && date.toISOString().startsWith(iso)) return iso;
+	const date = String(value);
+	if (!/^\d{8}$/.test(date)) return undefined;
+	const iso = `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6)}`;
+	const parsed = new Date(`${iso}T00:00:00Z`);
+	if (!Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(iso)) return iso;
 }
 
-async function loadGames() {
-	const games: CatalogGame[] = [];
-	const endpoint = new URL('/catalog', process.env.CATALOG_API_ORIGIN ?? 'https://api.tensear.ch');
-	endpoint.searchParams.set('limit', '500');
-	let after = '';
+export function buildCatalog(dump: unknown) {
+	if (!dump || typeof dump !== 'object' || Array.isArray(dump)) throw new Error('Expected a TitleDB object');
 
-	while (true) {
-		if (after) endpoint.searchParams.set('after', after);
-		const response = await fetch(endpoint, { signal: AbortSignal.timeout(20_000) });
-		if (!response.ok) throw new Error(`Catalog API returned HTTP ${response.status}`);
-		const { results, nextCursor } = await response.json() as { results: CatalogRow[]; nextCursor: string | null };
-		if (!Array.isArray(results) || results.length > 500) throw new Error('Invalid catalog results');
+	const games = new Map<string, CatalogGame>();
+	const excluded = new Set<string>();
+	for (const row of Object.values(dump)) {
+		if (typeof row?.id !== 'string' || typeof row.name !== 'string') continue;
+		const titleId = row.id.toUpperCase();
+		if (!/^[0-9A-F]{13}000$/.test(titleId) || titleId.startsWith('0400') ||
+			row.parentId != null || row.isDemo === true || /\bdemo\b|\bswitch\s*2\b/i.test(row.name)) continue;
 
-		for (const row of results) {
-			if (!titleIdPattern.test(row.titleId) || row.titleId <= after) throw new Error('Catalog results are not in title ID order');
-			after = row.titleId;
-
-			const name = text(row.name, 240);
-			if (!name) continue;
-			const publisher = text(row.publisher, 120);
-			const released = releaseDate(row.releaseDate);
-			const icon = imageUrl(row.iconUrl);
-			const bannerUrl = imageUrl(row.bannerUrl);
-			const summary = text(row.intro, 260);
-			const categories = Array.isArray(row.categories)
-				? row.categories.slice(0, 8).flatMap(category => text(category, 60) ?? [])
-				: [];
-			if (publisher || released || summary || categories.length) {
-				games.push({ titleId: row.titleId, name, publisher, released, icon, bannerUrl, summary, categories });
-			}
+		// An ID can have multiple store listings. Exclude the whole game if any name matches.
+		if (/hentai/i.test(row.name.normalize('NFKC'))) {
+			excluded.add(titleId);
+			games.delete(titleId);
+			continue;
 		}
+		const name = text(row.name, 256);
+		if (!name || excluded.has(titleId)) continue;
 
-		if (nextCursor === null) break;
-		if (results.length === 0 || nextCursor !== after) throw new Error('Invalid catalog pagination cursor');
+		const url = imageUrl(row.iconUrl);
+		const icon = url?.startsWith(iconOrigin) ? url.slice(iconOrigin.length) : url;
+		const bannerUrl = imageUrl(row.bannerUrl);
+		const existing = games.get(titleId);
+		if (existing) {
+			existing.icon ??= icon;
+			existing.bannerUrl ??= bannerUrl;
+			continue;
+		}
+		games.set(titleId, {
+			titleId, name, icon, bannerUrl,
+			publisher: text(row.publisher, 120),
+			released: releaseDate(row.releaseDate),
+			summary: text(row.intro, 260) ?? text(row.description, 260),
+			categories: Array.isArray(row.category)
+				? row.category.slice(0, 8).flatMap((category: unknown) => text(category, 60) ?? [])
+				: undefined,
+		});
 	}
+	if (!games.size) throw new Error('TitleDB returned no usable games');
 
-	if (!games.length) throw new Error('Catalog API returned no usable games');
-	return games;
-}
-
-export async function buildCatalog(offline: boolean): Promise<Record<string, CatalogPageData>> {
-	const featured = new Map(catalog.map(game => [game.titleId, game]));
-	const remote = offline ? [] : (await loadGames()).filter(game => !featured.has(game.titleId));
-	if (remote.length + featured.size > maxGames) {
-		remote.sort((a, b) => (b.released ?? '').localeCompare(a.released ?? ''));
-	}
-	const games = [...featured.values(), ...remote.slice(0, maxGames - featured.size)];
 	const byName = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
-	games.sort((a, b) => byName.compare(a.name, b.name) || a.titleId.localeCompare(b.titleId));
-
+	const sorted = [...games.values()].sort((a, b) => byName.compare(a.name, b.name) || a.titleId.localeCompare(b.titleId));
 	const pages: Record<string, CatalogPageData> = {};
-	for (const game of games) pages[gamePath(game.titleId)] = { game };
-	const pageCount = Math.ceil(games.length / titlesPerPage);
+	const index: SearchGame[] = [];
+	for (const game of sorted) {
+		pages[gamePath(game.titleId)] = { game };
+		const { titleId, name, released, publisher, icon } = game;
+		index.push({ titleId, name, released, publisher, icon });
+	}
+	const pageCount = Math.ceil(sorted.length / titlesPerPage);
 	for (let page = 1; page <= pageCount; page++) {
 		const start = (page - 1) * titlesPerPage;
-		const rows = games.slice(start, start + titlesPerPage).map(({ titleId, name, released, publisher }) => ({
+		const rows = sorted.slice(start, start + titlesPerPage).map(({ titleId, name, released, publisher }) => ({
 			titleId, name, released, publisher,
 		}));
 		pages[catalogPagePath(page)] = { listing: { page, pageCount, games: rows } };
 	}
-	console.log(`Catalog snapshot: ${games.length} games, ${pageCount} listing pages${offline ? ' (offline)' : ''}.`);
-	return pages;
+	return { pages, index, pageCount };
+}
+
+export async function loadCatalog() {
+	const file = process.env.TITLEDB_FILE || (process.env.CATALOG_OFFLINE === '1' && '.catalog/US.en.json');
+	if (file) return buildCatalog(JSON.parse(await readFile(file, 'utf8')));
+
+	const base = (process.env.TITLEDB_RAW_BASE || rawBase).replace(/\/+$/, '');
+	const response = await fetch(`${base}/US.en.json`, { signal: AbortSignal.timeout(120_000) });
+	if (!response.ok) throw new Error(`TitleDB download failed (HTTP ${response.status})`);
+	return buildCatalog(await response.json());
 }

@@ -8,16 +8,15 @@ tensearch indexes Nintendo Switch metadata and links across multiple download ho
 
 - [tensearch Homepage](https://tensear.ch/): Search landing page with quick search suggestions.
 - [Nintendo Switch Game Catalog](https://tensear.ch/games/): Browse Nintendo Switch games with their base-game title IDs.
-- [Search Results Page](https://tensear.ch/search/:query): Displays matched titles with title IDs, publisher names, and icon artwork.
-- [Game Details Page](https://tensear.ch/game/:titleId): Aggregated base game, versioned updates, and DLC links for a given TitleID.
+- [Search Results Page](https://tensear.ch/search/:query): Searches the [static game index](https://tensear.ch/search-index.json) in the browser by name or title ID.
+- [Game Details Page](https://tensear.ch/game/:titleId/): TitleDB metadata and artwork are included in the HTML at build time. Source links load when the page opens.
 - [Source Code](https://github.com/huulme/tensearch-web): Frontend repository hosted on GitHub.
 - [Discord Community](https://discord.com/invite/9xKzzdabKC): Community chat for reporting bugs, requesting hosts, or discussing features.
 - [Support & Donations](https://ko-fi.com/hulme): Ko-fi donation link to support ongoing hosting and development.
 
-## API Endpoints
+## Source API
 
-- [TitleDB Search](https://api.tensear.ch/titledb?query={query}): Searches Nintendo Switch TitleDB entries. Returns an array of matched objects containing `name`, `publisher`, `id`, `titleId`, and `iconUrl`.
-- [Game Link Lookup](https://api.tensear.ch/search?titleId={titleId}): Fetches game information and grouped host download links for a specific TitleID. Grouped into `base`, `update` (with version and part numbers), and `dlc`.
+- [Game Link Lookup](https://api.tensear.ch/search?titleId={titleId}&title={title}): Supply the title ID and URL-encoded game name. The response contains `titleId` and `hosts`, with links grouped into `base`, `update` and `dlc`.
 
 ## Technical Stack & Architecture
 

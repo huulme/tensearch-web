@@ -10,9 +10,8 @@ export default {
 		const path = url.pathname;
 		const game = /^\/game\/([a-f0-9]{16})\/?$/.exec(path.toLowerCase());
 		const search = /^\/search(?:\/([^/]+))?\/?$/.exec(path);
-		const lookup = () => env.ASSETS.fetch(new Request(new URL('/lookup/', url), request));
 		const noindexLookup = async () => {
-			const asset = await lookup();
+			const asset = await env.ASSETS.fetch(new Request(new URL('/lookup/', url), request));
 			const response = new Response(asset.body, asset);
 			response.headers.set('X-Robots-Tag', 'noindex, follow');
 			return response;
@@ -37,8 +36,6 @@ export default {
 				url.pathname = canonicalPath;
 				return Response.redirect(url, 308);
 			}
-			const response = await env.ASSETS.fetch(request);
-			return response.status === 404 ? lookup() : response;
 		}
 
 		if (path === '/game' || path === '/game/' || path === '/lookup/' || path === '/lookup') return noindexLookup();
