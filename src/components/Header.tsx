@@ -9,8 +9,8 @@ const iconButton =
 	'grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl text-muted transition-colors hover:bg-surface-hover hover:text-ink';
 
 const DONATION_PROMPT_KEY = 'tensearch:donation-prompt';
-const DONATION_PROMPT_DELAY = 10_000;
-const DONATION_PROMPT_COOLDOWN = 7 * 24 * 60 * 60 * 1000;
+const DONATION_PROMPT_DELAY = 5_000;
+const DONATION_PROMPT_COOLDOWN = 24 * 60 * 60 * 1000;
 
 export function Header() {
 	const { path } = useLocation();
