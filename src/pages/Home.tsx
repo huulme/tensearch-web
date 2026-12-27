@@ -1,6 +1,6 @@
 import { SearchBar } from '../components/SearchBar';
 import { DiscordIcon } from '../components/Icons';
-import { catalogPath } from '../seo';
+import { catalogPath } from '../catalog';
 
 const POPULAR = [
 	{ label: 'Mario', q: 'mario' },

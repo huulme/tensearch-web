@@ -36,7 +36,9 @@ Always run `npm run build` after making changes to ensure TypeScript compilation
 
 The web build and dev server read `US.en.json` directly from `blawar/titledb`. Set `TITLEDB_RAW_BASE` to override the download directory, `TITLEDB_FILE` to use a local dump, or `CATALOG_OFFLINE=1` to read `.catalog/US.en.json`. Preview serves the existing build without downloading data. `VITE_API_ORIGIN=http://127.0.0.1:8787` points source lookups at a local Worker.
 
-`scripts/catalog.ts` builds the game pages, paginated listings, search index and sitemap routes from the same set of base games. Exclude updates, DLC, demos, Switch 2 games and any game whose name contains “hentai” (case insensitive). Keep every other eligible title ID, including records with sparse metadata. Check the total file count against Cloudflare Pages’ 20,000-file free-plan limit when changing the output.
+`scripts/catalog.ts` builds the game pages, single A–Z directory at `/games/`, search index and sitemap routes from the same set of base games. Exclude updates, DLC, demos, Switch 2 games and any game whose name contains “hentai” (case insensitive). Keep every other eligible title ID, including records with sparse metadata. Check the total file count against Cloudflare Pages’ 20,000-file free-plan limit when changing the output.
+
+The directory includes all game links in the initial HTML. The production build checks that this file stays under 2 MB uncompressed. The browser reuses the rendered directory when navigating back from search.
 
 ---
 
@@ -56,12 +58,14 @@ tensearch/
 │   │   ├── Modal.tsx     # Shared accessible modal (Escape / backdrop to close)
 │   │   ├── SearchBar.tsx # Search input (compact header + large hero variants)
 │   │   ├── Settings.tsx  # User settings dialog (theme selection)
-│   │   └── ui.tsx        # Shared button classes, wsrv image helper, Status block
+│   │   └── ui.tsx        # Shared button classes and Status block
 │   ├── pages/            # Routable page views
 │   │   ├── _404.tsx      # Fallback not found page
+│   │   ├── Catalog.tsx   # A–Z directory with static game links
 │   │   ├── Game.tsx      # Detailed title view: base, updates & DLC links
 │   │   ├── Home.tsx      # Landing page with popular search suggestions
 │   │   └── Search.tsx    # Grid of matching game results
+│   ├── catalog.ts        # Catalog types, paths, wsrv image helper and search
 │   ├── global.css        # Tailwind v4 import, custom @theme static colors, animations, base layer
 │   ├── theme.ts          # Light/dark/system theme preference (localStorage + data-theme)
 │   └── index.tsx         # App root mounting and Preact-iso router setup

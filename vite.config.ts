@@ -1,9 +1,10 @@
 import { defineConfig, normalizePath, type UserConfig } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 import preact from '@preact/preset-vite';
-import { readdir } from 'node:fs/promises';
+import { readdir, stat } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { searchIndexPath, serializePageData } from './src/catalog';
+import { catalogPath, searchIndexPath, serializePageData } from './src/catalog';
 import { siteOrigin } from './src/seo';
 import { loadCatalog } from './scripts/catalog';
 
@@ -15,7 +16,7 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 	const snapshot = catalog?.pages ?? {};
 	const searchIndex = JSON.stringify(catalog?.index);
 	const paths = Object.keys(snapshot);
-	if (catalog) console.log(`TitleDB: ${catalog.index.length} games, ${catalog.pageCount} listing pages.`);
+	if (catalog) console.log(`TitleDB: ${catalog.index.length} games.`);
 
 	return {
 		logLevel: command === 'build' ? 'warn' : 'info',
@@ -78,6 +79,9 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 				},
 				async writeBundle({ dir }) {
 					if (!dir) return;
+					const { size } = await stat(join(dir, catalogPath, 'index.html'));
+					console.log(`Catalog HTML: ${size} bytes uncompressed.`);
+					if (size > 2_000_000) this.error('Catalog HTML exceeds Googlebot’s 2 MB crawl limit.');
 					const entries = await readdir(dir, { recursive: true, withFileTypes: true });
 					const files = entries.filter(entry => entry.isFile()).length;
 					console.log(`Build output: ${files} files (Cloudflare Pages free plan: 20,000).`);

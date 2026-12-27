@@ -30,7 +30,6 @@ export function App({ pageData }: { pageData?: CatalogPageData }) {
 					<Router onRouteChange={() => window.scrollTo(0, 0)}>
 						<Route path="/" component={Home} />
 						<Route path="/games" component={Catalog} />
-						<Route path="/games/page/:page" component={Catalog} />
 						<Route path="/search/:q?" component={Search} />
 						<Route path="/game/:q?" component={Game} />
 						<Route default component={NotFound} />

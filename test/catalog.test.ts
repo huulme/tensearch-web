@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildCatalog } from '../scripts/catalog.ts';
-import { catalogIcon, catalogPagePath, gamePath, iconOrigin, searchGames, serializePageData } from '../src/catalog.ts';
+import { catalogIcon, catalogPath, gamePath, iconOrigin, searchGames, serializePageData } from '../src/catalog.ts';
 
 const id = (n: number) => `0100ABC${n.toString(16).toUpperCase().padStart(6, '0')}000`;
 
-test('one base-game record feeds the HTML, listings and search index', () => {
+function directoryOf(pages: ReturnType<typeof buildCatalog>['pages']) {
+	const directory = pages[catalogPath].directory;
+	assert.ok(Array.isArray(directory));
+	return directory;
+}
+
+test('one base-game record feeds the HTML, directory and search index', () => {
 	const { pages, index } = buildCatalog({
 		game: {
 			id: id(1).toLowerCase(), name: '  Écho™   Quest ', publisher: 'Studio', releaseDate: 20171027,
@@ -23,7 +29,10 @@ test('one base-game record feeds the HTML, listings and search index', () => {
 		nextId: { id: '0400000000001000', name: 'New' },
 	});
 	assert.deepEqual(index.map(row => row.titleId), [id(2), id(1)]);
-	assert.deepEqual(pages[catalogPagePath()].listing?.games.map(row => row.titleId), [id(2), id(1)]);
+	assert.deepEqual(directoryOf(pages), [
+		{ letter: 'A', links: [{ titleId: id(2), label: 'A game' }] },
+		{ letter: 'E', links: [{ titleId: id(1), label: 'Écho™ Quest' }] },
+	]);
 	const page = pages[gamePath(id(1))];
 	assert.equal(page.game?.name, 'Écho™ Quest');
 	assert.equal(page.game?.released, '2017-10-27');
@@ -48,20 +57,48 @@ test('excludes matching names anywhere, regardless of case or duplicate order', 
 		after: { id: id(3), name: 'Alternative' },
 		lower: { id: id(4), name: 'Game hentai' },
 	});
-	assert.deepEqual(Object.keys(pages), [gamePath(id(1)), catalogPagePath()]);
+	assert.deepEqual(Object.keys(pages), [gamePath(id(1)), catalogPath]);
 	assert.deepEqual(index.map(game => game.titleId), [id(1)]);
-	assert.deepEqual(pages[catalogPagePath()].listing?.games.map(game => game.titleId), [id(1)]);
+	assert.deepEqual(directoryOf(pages).flatMap(group => group.links.map(game => game.titleId)), [id(1)]);
 });
 
-test('all eligible games get pages, including those beyond the former 17,000 limit', () => {
+test('the directory groups nonletters, orders titles naturally and distinguishes duplicate names', () => {
+	const { pages } = buildCatalog({
+		symbol: { id: id(1), name: '★' },
+		other: { id: id(2), name: '物語' },
+		number: { id: id(3), name: '2048' },
+		later: { id: id(4), name: 'game 10' },
+		first: { id: id(5), name: 'Game 2' },
+		second: { id: id(6), name: 'Game 2' },
+	});
+	const groups = directoryOf(pages);
+	assert.deepEqual(groups.map(group => group.letter), ['G', 'other']);
+	assert.deepEqual(groups[0].links.map(link => link.label), [`Game 2 · ${id(5)}`, `Game 2 · ${id(6)}`, 'game 10']);
+	assert.deepEqual(groups[1].links.map(link => link.titleId).sort(), [id(1), id(2), id(3)]);
+});
+
+test('one directory links every eligible game exactly once, including titles beyond the former 17,000 limit', () => {
 	const count = 19_895;
 	const dump = Object.fromEntries(Array.from({ length: count }, (_, i) => [i, { id: id(i), name: `Game ${i}` }]));
-	const { pages, index, pageCount } = buildCatalog(dump);
+	const { pages, index } = buildCatalog(dump);
 	assert.equal(index.length, count);
-	assert.equal(Object.keys(pages).length, count + pageCount);
+	assert.equal(Object.keys(pages).length, count + 1);
 	assert.equal(pages[gamePath(id(count - 1))].game?.name, `Game ${count - 1}`);
-	const listed = Object.values(pages).flatMap(page => page.listing?.games.map(game => game.titleId) ?? []);
+	const listed = directoryOf(pages).flatMap(group => group.links.map(game => game.titleId));
 	assert.deepEqual(listed, index.map(game => game.titleId));
+});
+
+test('game pages prefer a descriptive excerpt, falling back to usable introductions', () => {
+	const sentence = 'Explore the island and solve puzzles with your friends to find the hidden treasure in the caves.';
+	const { pages, index } = buildCatalog({
+		full: { id: id(1), name: 'Island', intro: 'Adventure awaits!', description: `${sentence}\n\n${'More '.repeat(100)}` },
+		fallback: { id: id(2), name: 'Story', intro: 'A short story…', description: 'Placeholder' },
+		sparse: { id: id(3), name: 'Racer', description: 'Racer' },
+	});
+	assert.equal(pages[gamePath(id(1))].game?.summary, sentence);
+	assert.equal(pages[gamePath(id(2))].game?.summary, 'A short story…');
+	assert.equal(pages[gamePath(id(3))].game?.summary, undefined);
+	assert.equal(index.length, 3);
 });
 
 test('an invalid or empty dump fails the build', () => {

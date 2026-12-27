@@ -1,5 +1,6 @@
 import { hydrate, render } from 'preact';
 import { App } from './App';
+import type { CatalogPageData } from './catalog';
 import { applyTheme, getThemePreference } from './theme';
 import './global.css';
 
@@ -15,12 +16,20 @@ function hasValidPath(path: string) {
 	}
 }
 
+function readPageData(): CatalogPageData | undefined {
+	const data = document.getElementById('catalog-page-data')?.textContent;
+	if (data) return JSON.parse(data);
+
+	// Reuse the prerendered links on hydration and when returning from search.
+	const directory = document.getElementById('catalog-directory');
+	if (directory) return { directory: { html: directory.innerHTML } };
+}
+
 const root = document.getElementById('app');
 if (root && hasValidPath(location.pathname)) {
 	const path = location.pathname.replace(/\/+$/, '') || '/';
 	const prerenderedPath = root.querySelector('template[data-prerendered-path]')?.getAttribute('data-prerendered-path');
-	const data = document.getElementById('catalog-page-data')?.textContent;
-	const app = <App pageData={data ? JSON.parse(data) : undefined} />;
+	const app = <App pageData={readPageData()} />;
 	if (prerenderedPath === path) {
 		hydrate(app, root);
 	} else {

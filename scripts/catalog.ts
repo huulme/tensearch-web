@@ -1,14 +1,30 @@
 import { readFile } from 'node:fs/promises';
-import { catalogPagePath, gamePath, iconOrigin, type CatalogGame, type CatalogPageData, type SearchGame } from '../src/catalog.ts';
+import {
+	catalogPath, gamePath, iconOrigin,
+	type CatalogGame, type CatalogGroup, type CatalogPageData, type SearchGame,
+} from '../src/catalog.ts';
 
-// Keep the listing count small enough for Cloudflare Pages' 20,000-file limit.
-const titlesPerPage = 300;
 const rawBase = 'https://raw.githubusercontent.com/blawar/titledb/master';
 
-function text(value: unknown, maxLength: number) {
+function text(value: unknown, maxLength = Infinity) {
 	if (typeof value !== 'string') return undefined;
 	const clean = value.replace(/\s+/g, ' ').trim();
 	return clean.length > maxLength ? `${clean.slice(0, maxLength - 1).trimEnd()}…` : clean || undefined;
+}
+
+function gameSummary(description: unknown, intro: unknown, name: string) {
+	for (const value of [description, intro]) {
+		const summary = text(value);
+		if (!summary || summary === name || /^placeholder$/i.test(summary)) continue;
+		if (summary.length <= 360) return summary;
+
+		// Prefer complete sentences to cutting a store description mid-word.
+		const excerpt = summary.slice(0, 360);
+		const sentences = excerpt.match(/^.{80,}[.!?](?=\s)/u);
+		if (sentences) return sentences[0];
+		const space = excerpt.lastIndexOf(' ');
+		return `${excerpt.slice(0, space > 0 ? space : 359)}…`;
+	}
 }
 
 function imageUrl(value: unknown) {
@@ -27,6 +43,21 @@ function releaseDate(value: unknown) {
 	const iso = `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6)}`;
 	const parsed = new Date(`${iso}T00:00:00Z`);
 	if (!Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(iso)) return iso;
+}
+
+function buildDirectory(index: SearchGame[]): CatalogGroup[] {
+	const counts = new Map<string, number>();
+	for (const { name } of index) counts.set(name, (counts.get(name) ?? 0) + 1);
+
+	const groups = new Map<string, CatalogGroup['links']>();
+	for (const { titleId, name } of index) {
+		const letter = name.normalize('NFD').toUpperCase().match(/^[A-Z]/)?.[0] ?? 'other';
+		const links = groups.get(letter) ?? [];
+		// Only repeat the ID in the link text when two games share a name.
+		links.push({ titleId, label: counts.get(name) === 1 ? name : `${name} · ${titleId}` });
+		groups.set(letter, links);
+	}
+	return [...groups.keys()].sort().map(letter => ({ letter, links: groups.get(letter)! }));
 }
 
 export function buildCatalog(dump: unknown) {
@@ -62,7 +93,7 @@ export function buildCatalog(dump: unknown) {
 			titleId, name, icon, bannerUrl,
 			publisher: text(row.publisher, 120),
 			released: releaseDate(row.releaseDate),
-			summary: text(row.intro, 260) ?? text(row.description, 260),
+			summary: gameSummary(row.description, row.intro, name),
 			categories: Array.isArray(row.category)
 				? row.category.slice(0, 8).flatMap((category: unknown) => text(category, 60) ?? [])
 				: undefined,
@@ -79,15 +110,8 @@ export function buildCatalog(dump: unknown) {
 		const { titleId, name, released, publisher, icon } = game;
 		index.push({ titleId, name, released, publisher, icon });
 	}
-	const pageCount = Math.ceil(sorted.length / titlesPerPage);
-	for (let page = 1; page <= pageCount; page++) {
-		const start = (page - 1) * titlesPerPage;
-		const rows = sorted.slice(start, start + titlesPerPage).map(({ titleId, name, released, publisher }) => ({
-			titleId, name, released, publisher,
-		}));
-		pages[catalogPagePath(page)] = { listing: { page, pageCount, games: rows } };
-	}
-	return { pages, index, pageCount };
+	pages[catalogPath] = { directory: buildDirectory(index) };
+	return { pages, index };
 }
 
 export async function loadCatalog() {

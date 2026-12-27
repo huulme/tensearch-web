@@ -31,3 +31,12 @@ test('name searches use the interactive lookup shell', async () => {
 	assert.equal(await response.text(), '/lookup/');
 	assert.equal(response.headers.get('X-Robots-Tag'), 'noindex, follow');
 });
+
+test('old numeric catalog pages permanently redirect to the A–Z directory', async () => {
+	for (const path of ['/games/page/2/', '/games/page/67']) {
+		const response = await request(path);
+		assert.equal(response.status, 308);
+		assert.equal(response.headers.get('Location'), `${origin}/games/`);
+	}
+	assert.equal((await request('/games/page/missing/')).status, 404);
+});

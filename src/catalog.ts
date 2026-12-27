@@ -11,27 +11,28 @@ export type CatalogGame = {
 
 export type SearchGame = Pick<CatalogGame, 'titleId' | 'name' | 'publisher' | 'released' | 'icon'>;
 
-export type CatalogListing = {
-	page: number;
-	pageCount: number;
-	games: Omit<SearchGame, 'icon'>[];
+export type CatalogGroup = {
+	letter: string;
+	links: { titleId: string; label: string }[];
 };
 
 export type CatalogPageData = {
 	game?: CatalogGame;
-	listing?: CatalogListing;
+	directory?: CatalogGroup[] | { html: string };
 };
 
+export const catalogPath = '/games/';
 export const searchIndexPath = '/search-index.json';
 export const iconOrigin = 'https://img-eshop.cdn.nintendo.net/i/';
+export const imageProxyOrigin = 'https://wsrv.nl';
+
+export function proxiedImage(url: string, width: number) {
+	return `${imageProxyOrigin}?url=${encodeURIComponent(url)}&output=webp&w=${width}`;
+}
 
 export function catalogIcon(game: CatalogGame) {
 	if (!game.icon || game.icon.startsWith('https://')) return game.icon;
 	return `${iconOrigin}${game.icon}`;
-}
-
-export function catalogPagePath(page = 1) {
-	return page === 1 ? '/games/' : `/games/page/${page}/`;
 }
 
 export function gamePath(titleId: string) {

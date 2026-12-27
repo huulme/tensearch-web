@@ -1,4 +1,4 @@
-import { catalogPath } from '../seo';
+import { catalogPath } from '../catalog';
 
 export function Footer() {
 	return (

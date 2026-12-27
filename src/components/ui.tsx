@@ -5,10 +5,6 @@ export const buttonPrimary =
 export const buttonGhost =
 	'inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-muted transition-colors hover:bg-surface-hover hover:text-ink';
 
-export function proxiedImage(url: string, width: number): string {
-	return `https://wsrv.nl?url=${encodeURIComponent(url)}&output=webp&w=${width}`;
-}
-
 type StatusProps = {
 	icon: ComponentChildren;
 	title: string;

@@ -1,6 +1,6 @@
 import { ArrowLeftIcon } from '../components/Icons';
 import { buttonGhost, buttonPrimary } from '../components/ui';
-import { catalogPath } from '../seo';
+import { catalogPath } from '../catalog';
 
 export function NotFound() {
 	return (

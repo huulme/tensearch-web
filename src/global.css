@@ -103,3 +103,14 @@
 		}
 	}
 }
+
+@layer components {
+	/* Keep repeated link markup small in the static A–Z directory. */
+	.catalog-links {
+		@apply grid gap-x-5 sm:grid-cols-2 lg:grid-cols-3;
+	}
+
+	.catalog-links a {
+		@apply flex items-center border-b border-line px-2 py-3 text-sm wrap-anywhere sm:py-2 hover:bg-surface-hover hover:text-accent-text hover:underline;
+	}
+}

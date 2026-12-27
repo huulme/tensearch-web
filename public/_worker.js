@@ -8,6 +8,11 @@ export default {
 	async fetch(request, env) {
 		const url = new URL(request.url);
 		const path = url.pathname;
+		if (/^\/games\/page\/[1-9]\d*\/?$/.test(path)) {
+			url.pathname = '/games/';
+			return Response.redirect(url, 308);
+		}
+
 		const game = /^\/game\/([a-f0-9]{16})\/?$/.exec(path.toLowerCase());
 		const search = /^\/search(?:\/([^/]+))?\/?$/.exec(path);
 		const noindexLookup = async () => {

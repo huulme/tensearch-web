@@ -1,40 +1,62 @@
-import { catalogIcon, catalogPagePath, gamePath, type CatalogPageData } from './catalog';
-import { proxiedImage } from './components/ui';
+import {
+	catalogIcon, catalogPath, gamePath, proxiedImage,
+	type CatalogGame, type CatalogPageData,
+} from './catalog.ts';
 
 export const siteOrigin = 'https://tensear.ch';
-export const catalogPath = catalogPagePath();
 
 type PageMetadata = {
 	title: string;
 	description: string;
 	path?: string;
-	image?: string;
-	imageAlt?: string;
-	structuredData?: Record<string, unknown>;
+	image?: { url: string; alt: string; square: boolean };
+	structuredData?: Record<string, unknown>[];
 };
 
-export function pageMetadata(path: string, searchQuery?: string, data?: CatalogPageData): PageMetadata {
+export function breadcrumbs(game?: CatalogGame) {
+	const trail = [
+		{ name: 'Home', path: '/' },
+		{ name: 'Game catalog', path: catalogPath },
+	];
+	if (game) trail.push({ name: game.name, path: gamePath(game.titleId) });
+	return trail;
+}
+
+function breadcrumbList(game?: CatalogGame) {
+	return {
+		'@type': 'BreadcrumbList',
+		itemListElement: breadcrumbs(game).map(({ name, path }, index) => ({
+			'@type': 'ListItem', position: index + 1, name, item: `${siteOrigin}${path}`,
+		})),
+	};
+}
+
+export function pageMetadata(pathname: string, searchQuery?: string, data?: CatalogPageData): PageMetadata {
+	const path = pathname.replace(/\/+$/, '') || '/';
 	if (path === '/') {
 		return {
 			title: 'Nintendo Switch Game Search & Title ID Lookup | tensearch',
 			description: 'Search Nintendo Switch games by name or title ID. Find game details and browse available base game, update, and DLC sources.',
 			path: '/',
-			structuredData: {
-				'@context': 'https://schema.org',
+			structuredData: [{
 				'@type': 'WebSite',
 				name: 'tensearch',
 				url: `${siteOrigin}/`,
-			},
+			}],
 		};
 	}
 
-	const listing = data?.listing;
-	const pageNumber = listing && catalogPagePath(listing.page) === `${path}/` ? listing.page : 1;
-	if (path === '/games' || pageNumber > 1) {
+	if (data?.directory && `${path}/` === catalogPath) {
+		const name = 'Nintendo Switch Game Catalog & Title IDs';
+		const description = 'Browse Nintendo Switch games from A to Z. Select a game to find its title ID, publisher, release date, updates and DLC.';
 		return {
-			title: `Nintendo Switch Game Catalog & Title IDs${pageNumber > 1 ? ` – Page ${pageNumber}` : ''} | tensearch`,
-			description: 'Browse Nintendo Switch titles with their base-game title IDs, publishers, and release dates. Open a game to check available updates and DLC sources.',
-			path: catalogPagePath(pageNumber),
+			title: `${name} | tensearch`,
+			description,
+			path: catalogPath,
+			structuredData: [
+				{ '@type': 'CollectionPage', name, description, url: `${siteOrigin}${catalogPath}` },
+				breadcrumbList(),
+			],
 		};
 	}
 
@@ -44,26 +66,32 @@ export function pageMetadata(path: string, searchQuery?: string, data?: CatalogP
 	if (game && game.titleId === titleId) {
 		const canonicalPath = gamePath(game.titleId);
 		const icon = catalogIcon(game);
-		const image = icon ? proxiedImage(icon, 512) : undefined;
+		const image = game.bannerUrl
+			? { url: proxiedImage(game.bannerUrl, 1280), alt: `${game.name} banner`, square: false }
+			: icon ? { url: proxiedImage(icon, 512), alt: `${game.name} cover art`, square: true } : undefined;
+		const description = [
+			`${game.name} for Nintendo Switch (title ID ${game.titleId}).`,
+			game.publisher && `Publisher: ${game.publisher.replace(/\.$/, '')}.`,
+			game.released && `Release: ${game.released}.`,
+			'Check for updates and DLC.',
+		].filter(Boolean).join(' ');
 		return {
-			title: `${game.name} – Switch Title ID, Updates & DLC | tensearch`,
-			description: `Nintendo Switch title ID for ${game.name}: ${game.titleId}. See release details and check available game, update, and DLC sources.`,
+			title: `${game.name} – Switch Title ID ${game.titleId}`,
+			description,
 			path: canonicalPath,
 			image,
-			imageAlt: image ? `${game.name} cover art` : undefined,
-			structuredData: {
-				'@context': 'https://schema.org',
+			structuredData: [{
 				'@type': 'VideoGame',
 				name: game.name,
 				url: `${siteOrigin}${canonicalPath}`,
-				image,
+				image: image?.url,
 				description: game.summary,
 				gamePlatform: 'Nintendo Switch',
 				identifier: { '@type': 'PropertyValue', propertyID: 'Nintendo Switch Title ID', value: game.titleId },
 				datePublished: game.released,
 				genre: game.categories?.length ? game.categories : undefined,
 				publisher: game.publisher ? { '@type': 'Organization', name: game.publisher } : undefined,
-			},
+			}, breadcrumbList(game)],
 		};
 	}
 
@@ -98,8 +126,6 @@ export function headTags(page: PageMetadata): HeadTag[] {
 	if (!page.path) return [...tags, meta('robots', 'noindex,follow')];
 
 	const url = `${siteOrigin}${page.path}`;
-	const image = page.image ?? `${siteOrigin}/social-card.png`;
-	const imageAlt = page.imageAlt ?? 'tensearch – Nintendo Switch game search';
 	tags.push(
 		{ type: 'link', props: { 'data-seo': '', rel: 'canonical', href: url } },
 		meta('robots', 'max-image-preview:large'),
@@ -109,16 +135,16 @@ export function headTags(page: PageMetadata): HeadTag[] {
 		meta('og:title', page.title),
 		meta('og:description', page.description),
 		meta('og:url', url),
-		meta('og:image', image),
-		meta('og:image:alt', imageAlt),
-		meta('twitter:card', 'summary_large_image'),
+		meta('og:image', page.image?.url ?? `${siteOrigin}/social-card.png`),
+		meta('og:image:alt', page.image?.alt ?? 'tensearch – Nintendo Switch game search'),
+		meta('twitter:card', page.image?.square ? 'summary' : 'summary_large_image'),
 	);
 	if (!page.image) tags.push(meta('og:image:width', '1200'), meta('og:image:height', '630'));
-	if (page.structuredData) {
+	for (const item of page.structuredData ?? []) {
 		tags.push({
 			type: 'script',
 			props: { 'data-seo': '', type: 'application/ld+json' },
-			children: JSON.stringify(page.structuredData).replace(/</g, '\\u003c'),
+			children: JSON.stringify({ '@context': 'https://schema.org', ...item }).replace(/</g, '\\u003c'),
 		});
 	}
 	return tags;

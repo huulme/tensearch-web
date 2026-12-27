@@ -1,53 +1,58 @@
 import { useContext } from 'preact/hooks';
-import { useRoute } from 'preact-iso';
-import { catalogPagePath, gamePath } from '../catalog';
+import { gamePath, type CatalogGroup } from '../catalog';
 import { CatalogData } from '../catalog-data';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 import { NotFound } from './_404';
 
 export function Catalog() {
-	const { params } = useRoute();
-	const page = params.page ? Number(params.page) : 1;
-	const listing = useContext(CatalogData)?.listing;
-	if (!listing || listing.page !== page || (params.page && page < 2)) return <NotFound />;
+	const directory = useContext(CatalogData)?.directory;
+	if (!directory) return <NotFound />;
 
-	const { games, pageCount } = listing;
 	return (
-		<section class="mx-auto max-w-4xl py-10">
-			<h1 class="text-3xl font-bold tracking-tight text-ink sm:text-4xl">Nintendo Switch game catalog</h1>
-			<p class="mt-3 max-w-2xl text-muted">
-				Browse Nintendo Switch games by name and find their base-game title IDs.
-				Use the search bar to find a game by name or title ID.
+		<section class="mx-auto max-w-5xl py-10">
+			<Breadcrumbs />
+			<h1 class="mt-4 text-3xl font-bold tracking-tight text-ink sm:text-4xl">Nintendo Switch game catalog</h1>
+			<p class="mt-3 max-w-3xl text-pretty text-muted">
+				Choose a letter or search by name or title ID. Open a game for release details, updates and DLC.
 			</p>
-			{pageCount > 1 && <Pagination page={page} pageCount={pageCount} position="top" />}
-			<ul class="mt-8 grid gap-3 sm:grid-cols-2">
-				{games.map((game) => (
-					<li key={game.titleId}>
-						<a href={gamePath(game.titleId)} target="_top" class="block h-full rounded-xl border border-line bg-surface p-4 transition-colors hover:border-line-strong hover:bg-surface-hover">
-							<h2 class="font-semibold text-ink">{game.name}</h2>
-							{(game.publisher || game.released) && (
-								<p class="mt-1 text-sm text-muted">
-									{game.publisher}{game.publisher && game.released && ' · '}
-									{game.released && <time dateTime={game.released}>{game.released.slice(0, 4)}</time>}
-								</p>
-							)}
-							<p class="mt-2 font-mono text-xs text-muted">{game.titleId}</p>
-						</a>
-					</li>
-				))}
-			</ul>
-			{pageCount > 1 && <Pagination page={page} pageCount={pageCount} position="bottom" />}
+			{Array.isArray(directory) ? (
+				<div id="catalog-directory"><Directory groups={directory} /></div>
+			) : (
+				// Only the static markup rendered by Directory is reused here, never raw TitleDB text.
+				<div id="catalog-directory" dangerouslySetInnerHTML={{ __html: directory.html }} />
+			)}
 		</section>
 	);
 }
 
-function Pagination({ page, pageCount, position }: { page: number; pageCount: number; position: 'top' | 'bottom' }) {
+function Directory({ groups }: { groups: CatalogGroup[] }) {
 	return (
-		<nav aria-label={`Catalog pages (${position})`} class="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-			{page > 2 && <a href={catalogPagePath()} target="_top" class="text-accent-text hover:underline">First</a>}
-			{page > 1 && <a href={catalogPagePath(page - 1)} target="_top" rel="prev" class="text-accent-text hover:underline">Previous</a>}
-			<span class="text-muted">Page {page} of {pageCount}</span>
-			{page < pageCount && <a href={catalogPagePath(page + 1)} target="_top" rel="next" class="text-accent-text hover:underline">Next</a>}
-			{page < pageCount - 1 && <a href={catalogPagePath(pageCount)} target="_top" class="text-accent-text hover:underline">Last</a>}
-		</nav>
+		<>
+			<nav aria-label="Browse games by first letter" class="sticky top-16 z-10 mt-4 grid grid-cols-9 border-b border-line bg-canvas py-2 sm:grid-cols-14 lg:grid-cols-27">
+				{groups.map(({ letter }) => (
+					<a
+						key={letter}
+						href={`#${letter}`}
+						aria-label={letter === 'other' ? 'Numbers, symbols and other titles' : undefined}
+						class="grid h-8 place-items-center rounded-lg font-semibold text-accent-text hover:bg-surface-hover"
+					>
+						{letter === 'other' ? '#' : letter}
+					</a>
+				))}
+			</nav>
+			{groups.map(({ letter, links }) => (
+				<section key={letter} id={letter} class="mt-8 scroll-mt-48 sm:scroll-mt-40 lg:scroll-mt-32">
+					<h2 class="mb-2 flex items-baseline gap-3 text-2xl font-bold text-ink">
+						{letter === 'other' ? 'Other titles' : letter}
+						<span class="text-sm font-normal text-muted">{links.length.toLocaleString('en-US')} {links.length === 1 ? 'game' : 'games'}</span>
+					</h2>
+					<div class="catalog-links">
+						{links.map(({ titleId, label }) => (
+							<a key={titleId} href={gamePath(titleId)} target="_top">{label}</a>
+						))}
+					</div>
+				</section>
+			))}
+		</>
 	);
 }

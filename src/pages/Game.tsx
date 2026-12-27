@@ -1,7 +1,8 @@
 import { useContext, useEffect, useState } from 'preact/hooks';
 import { useRoute } from 'preact-iso';
-import { catalogIcon, type CatalogGame } from '../catalog';
+import { catalogIcon, proxiedImage, type CatalogGame } from '../catalog';
 import { CatalogData } from '../catalog-data';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 import {
 	ArrowLeftIcon,
 	CheckIcon,
@@ -12,8 +13,7 @@ import {
 	SearchIcon,
 	WarningIcon,
 } from '../components/Icons';
-import { Status, proxiedImage } from '../components/ui';
-import { catalogPath } from '../seo';
+import { Status } from '../components/ui';
 import { lookupSources, type GameLink, type HostSource, type Sources } from '../sources';
 import { NotFound } from './_404';
 
@@ -107,19 +107,19 @@ function GameDetails({ game }: { game: CatalogGame }) {
 
 	return (
 		<section class="mx-auto max-w-4xl py-6">
-			<div class="flex items-baseline justify-between gap-3">
+			<div class="mb-4 flex items-center gap-4">
 				<BackLink />
-				<a href={catalogPath} target="_top" class="text-sm font-medium text-accent-text hover:underline">Nintendo Switch game catalog</a>
+				<Breadcrumbs game={game} />
 			</div>
 			<GameHero game={game} />
 
 			<h2 class="mt-8 text-xl font-bold text-ink">Base game, updates, and DLC sources</h2>
 			{error ? (
-				<p role="status" class="mt-3 text-sm text-muted">Couldn’t load {available.length ? 'all ' : ''}sources: {error}</p>
+				<div role="status" data-nosnippet="" class="mt-3 text-sm text-muted">Couldn’t load {available.length ? 'all ' : ''}sources: {error}</div>
 			) : available.length === 0 && (
-				<p role="status" class="mt-3 text-sm text-muted">
+				<div role="status" data-nosnippet="" class="mt-3 text-sm text-muted">
 					{loading ? `Searching hosts for ${titleId}…` : 'None of our hosts have links for this title yet.'}
-				</p>
+				</div>
 			)}
 			{available.length > 0 && (
 				<>
@@ -164,7 +164,7 @@ function BackLink() {
 		<button
 			type="button"
 			onClick={() => (history.length > 1 ? history.back() : location.assign('/'))}
-			class="mb-4 inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 -ml-2 text-sm font-medium text-muted transition-colors hover:bg-surface-hover hover:text-ink"
+			class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 -ml-2 text-sm font-medium text-muted transition-colors hover:bg-surface-hover hover:text-ink"
 		>
 			<ArrowLeftIcon class="size-4" />
 			back
@@ -179,7 +179,7 @@ function GameHero({ game }: { game: CatalogGame }) {
 		<div class="overflow-hidden rounded-3xl border border-line bg-surface animate-rise">
 			<div class="relative h-40 bg-linear-to-br from-accent/20 to-surface-hover sm:h-64">
 				{bannerUrl && (
-					<img src={proxiedImage(bannerUrl, 1280)} alt="" class="size-full object-cover" />
+					<img src={proxiedImage(bannerUrl, 1280)} alt="" fetchpriority="high" class="size-full object-cover" />
 				)}
 				<div class="absolute inset-0 bg-linear-to-t from-surface via-surface/40 to-transparent" />
 			</div>

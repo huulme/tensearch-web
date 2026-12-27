@@ -1,9 +1,9 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { useRoute } from 'preact-iso';
-import { catalogIcon, gamePath, searchGames, searchIndexPath, type SearchGame } from '../catalog';
+import { catalogIcon, gamePath, proxiedImage, searchGames, searchIndexPath, type SearchGame } from '../catalog';
 import { SearchIcon, WarningIcon } from '../components/Icons';
-import { Status, buttonGhost, proxiedImage } from '../components/ui';
+import { Status, buttonGhost } from '../components/ui';
 
 const pageSize = 25;
 let index: Promise<SearchGame[]> | undefined;
