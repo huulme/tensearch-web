@@ -1,12 +1,39 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lookupSources, type Sources } from '../src/sources.ts';
+import { groupDownloads, lookupSources, type Sources } from '../src/sources.ts';
 
 const titleId = '0100ABC000001000';
 const title = 'Écho & Quest';
 const headers = { 'Content-Type': 'application/x-ndjson; charset=utf-8' };
 const first = { A: { base: [{ host: 'Écho', url: 'https://example.com/base' }] } };
 const line = (hosts: Sources) => JSON.stringify({ titleId, hosts });
+
+test('Sakura DLC revisions share a row by ID even when their names differ', () => {
+	const host = 'Sakura Shop';
+	const groups = groupDownloads([
+		{ host, dlcId: '010074F013263003', name: 'DLC Wave 3', version: 'v65536', url: '/wave3' },
+		{ host, dlcId: '010074F013263004', name: 'DLC Wave 4', version: 'v65536', url: '/wave4' },
+		{ host, dlcId: '010074F013263004', name: 'Wave 4', version: 'v131072', url: '/wave4-new' },
+	]);
+	assert.deepEqual(groups.map(group => group.name), ['DLC Wave 3', 'DLC Wave 4']);
+	assert.deepEqual(groups[1].downloads, [
+		{ url: '/wave4', label: 'download v65536' },
+		{ url: '/wave4-new', label: 'download v131072' },
+	]);
+});
+
+test('only explicit parts get part labels, in numeric order', () => {
+	const groups = groupDownloads([
+		{ host: 'Sakura Shop', url: '/a' },
+		{ host: 'Sakura Shop', url: '/b' },
+		{ host: 'Mega', url: '/two', part: 2 },
+		{ host: 'Mega', url: '/one', part: 1 },
+		{ host: 'Other', url: '/single', version: 'v720896' },
+	]);
+	assert.deepEqual(groups.map(group => group.downloads.map(file => file.label)), [
+		['download 1', 'download 2'], ['part 1', 'part 2'], ['download'],
+	]);
+});
 
 test('shows the first result while the stream is open and merges chunked UTF-8 records', async t => {
 	const stream = new TransformStream<Uint8Array, Uint8Array>();

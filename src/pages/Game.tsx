@@ -14,7 +14,7 @@ import {
 	WarningIcon,
 } from '../components/Icons';
 import { Status } from '../components/ui';
-import { lookupSources, type GameLink, type HostSource, type Sources } from '../sources';
+import { groupBy, groupDownloads, lookupSources, type GameLink, type HostSource, type Sources } from '../sources';
 import { NotFound } from './_404';
 
 const SUBSECTIONS = [
@@ -33,23 +33,6 @@ function linksOf(source: HostSource | null | undefined, key: SubsectionKey): Gam
 function countLinks(source: HostSource | null | undefined): number {
 	if (!source) return 0;
 	return linksOf(source, 'base').length + linksOf(source, 'update').length + linksOf(source, 'dlc').length;
-}
-
-/** Groups items by a key while preserving first-seen order. */
-function groupBy<T, K>(items: T[], keyOf: (item: T) => K): { key: K; items: T[] }[] {
-	const groups: { key: K; items: T[] }[] = [];
-	const index = new Map<K, T[]>();
-	for (const item of items) {
-		const key = keyOf(item);
-		let bucket = index.get(key);
-		if (!bucket) {
-			bucket = [];
-			index.set(key, bucket);
-			groups.push({ key, items: bucket });
-		}
-		bucket.push(item);
-	}
-	return groups;
 }
 
 function textOf(value: unknown): string | null {
@@ -317,37 +300,31 @@ function HostCard({ name, source }: { name: string; source: HostSource }) {
 	);
 }
 
-/** Lists links grouped by download host, showing each part as its own button. */
 function MirrorList({ links }: { links: GameLink[] }) {
-	const mirrors = groupBy(links, (l) => textOf(l.host) ?? 'download');
 	return (
 		<ul class="flex flex-col gap-2">
-			{mirrors.map((mirror) => {
-				const sorted = [...mirror.items].sort((a, b) => (a.part ?? 0) - (b.part ?? 0));
-				const multipart = sorted.length > 1 || sorted[0]?.part != null;
-				return (
-					<li
-						key={mirror.key}
-						class="flex flex-col gap-2 rounded-xl border border-line px-3 py-2.5 sm:flex-row sm:items-center sm:gap-4"
-					>
-						<span class="min-w-28 text-sm font-semibold text-ink">{mirror.key}</span>
-						<div class="flex flex-wrap gap-2 sm:ml-auto">
-							{sorted.map((link, i) => (
-								<a
-									key={link.url}
-									href={link.url}
-									target="_blank"
-									rel="noreferrer"
-									class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-on-accent transition-all hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-md"
-								>
-									<DownloadIcon class="size-4" />
-									{multipart ? `part ${link.part ?? i + 1}` : 'download'}
-								</a>
-							))}
-						</div>
-					</li>
-				);
-			})}
+			{groupDownloads(links).map(({ key, name, downloads }) => (
+				<li
+					key={key}
+					class="flex flex-col gap-2 rounded-xl border border-line px-3 py-2.5 sm:flex-row sm:items-center sm:gap-4"
+				>
+					<span class="min-w-28 text-sm font-semibold wrap-anywhere text-ink">{name}</span>
+					<div class="flex flex-wrap gap-2 sm:ml-auto sm:justify-end">
+						{downloads.map(({ url, label }) => (
+							<a
+								key={url}
+								href={url}
+								target="_blank"
+								rel="noreferrer"
+								class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-on-accent transition-all hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-md"
+							>
+								<DownloadIcon class="size-4" />
+								{label}
+							</a>
+						))}
+					</div>
+				</li>
+			))}
 		</ul>
 	);
 }
