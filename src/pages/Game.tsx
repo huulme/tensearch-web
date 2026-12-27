@@ -14,33 +14,8 @@ import {
 } from '../components/Icons';
 import { Status, proxiedImage } from '../components/ui';
 import { catalogPath } from '../seo';
+import { lookupSources, type GameLink, type HostSource, type Sources } from '../sources';
 import { NotFound } from './_404';
-
-type GameLink = {
-	url: string;
-	host: string | null;
-	version?: string | null;
-	part?: number;
-};
-
-type HostSource = {
-	base?: GameLink[];
-	update?: GameLink[];
-	dlc?: GameLink[];
-	notes?: string | null;
-	error?: string | null;
-	title?: string;
-	link?: string;
-	pubDate?: string;
-	[key: string]: unknown;
-};
-
-type SourceResponse = {
-	titleId: string;
-	hosts: Record<string, HostSource | null>;
-};
-
-const apiOrigin = import.meta.env.VITE_API_ORIGIN || 'https://api.tensear.ch';
 
 const SUBSECTIONS = [
 	{ key: 'base', label: 'base game' },
@@ -107,27 +82,23 @@ export function Game() {
 
 function GameDetails({ game }: { game: CatalogGame }) {
 	const { titleId, name } = game;
-	const [data, setData] = useState<SourceResponse | null>(null);
+	const [hosts, setHosts] = useState<Sources>({});
+	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 
 	useEffect(() => {
 		const controller = new AbortController();
-		const params = new URLSearchParams({ titleId, title: name });
-		fetch(`${apiOrigin}/search?${params}`, { signal: controller.signal })
-			.then(async (res) => {
-				const body = await res.json().catch(() => null);
-				if (!res.ok || body?.titleId !== titleId || !body.hosts || typeof body.hosts !== 'object') {
-					throw new Error(body?.error ?? `request failed (${res.status})`);
-				}
-				if (!controller.signal.aborted) setData(body);
-			})
+		lookupSources(titleId, name, controller.signal, setHosts)
 			.catch((err: unknown) => {
 				if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'failed to load links');
+			})
+			.finally(() => {
+				if (!controller.signal.aborted) setLoading(false);
 			});
 		return () => controller.abort();
 	}, [titleId, name]);
 
-	const hostEntries = Object.entries(data?.hosts ?? {}).filter(
+	const hostEntries = Object.entries(hosts).filter(
 		(entry): entry is [string, HostSource] => entry[1] != null && typeof entry[1] === 'object',
 	);
 	const available = hostEntries.filter(([, source]) => countLinks(source) > 0);
@@ -144,19 +115,21 @@ function GameDetails({ game }: { game: CatalogGame }) {
 
 			<h2 class="mt-8 text-xl font-bold text-ink">Base game, updates, and DLC sources</h2>
 			{error ? (
-				<p role="status" class="mt-3 text-sm text-muted">Couldn’t load sources: {error}</p>
-			) : !data ? (
-				<p role="status" class="mt-3 text-sm text-muted">Searching hosts for {titleId}…</p>
-			) : available.length === 0 ? (
-				<p class="mt-3 text-sm text-muted">None of our hosts have links for this title yet.</p>
-			) : (
+				<p role="status" class="mt-3 text-sm text-muted">Couldn’t load {available.length ? 'all ' : ''}sources: {error}</p>
+			) : available.length === 0 && (
+				<p role="status" class="mt-3 text-sm text-muted">
+					{loading ? `Searching hosts for ${titleId}…` : 'None of our hosts have links for this title yet.'}
+				</p>
+			)}
+			{available.length > 0 && (
 				<>
-					<p class="mt-2 text-sm text-muted">
+					<p role="status" class="mt-2 text-sm text-muted">
 						{totalLinks} {totalLinks === 1 ? 'link' : 'links'} · {available.length} {available.length === 1 ? 'source' : 'sources'}
+						{loading && ' · Checking other hosts…'}
 					</p>
 					<div class="mt-4 flex flex-col gap-5">
-						{available.map(([name, source], i) => (
-							<HostCard key={name} name={name} source={source} index={i} />
+						{available.map(([name, source]) => (
+							<HostCard key={name} name={name} source={source} />
 						))}
 					</div>
 				</>
@@ -273,17 +246,14 @@ function CopyChip({ value }: { value: string }) {
 	);
 }
 
-function HostCard({ name, source, index }: { name: string; source: HostSource; index: number }) {
+function HostCard({ name, source }: { name: string; source: HostSource }) {
 	const note = textOf(source.notes);
 	const sourceLink = textOf(source.link);
 	const date = formatDate(source.pubDate);
 	const total = countLinks(source);
 
 	return (
-		<article
-			style={{ animationDelay: `${index * 60}ms` }}
-			class="overflow-hidden rounded-2xl border border-line bg-surface animate-rise"
-		>
+		<article class="overflow-hidden rounded-2xl border border-line bg-surface animate-rise">
 			<header class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-5 py-4">
 				<h3 class="text-lg font-bold text-ink">{name}</h3>
 				<span class="rounded-md bg-surface-hover px-2 py-0.5 text-xs font-medium text-muted">

@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { lookupSources, type Sources } from '../src/sources.ts';
+
+const titleId = '0100ABC000001000';
+const title = 'Écho & Quest';
+const headers = { 'Content-Type': 'application/x-ndjson; charset=utf-8' };
+const first = { A: { base: [{ host: 'Écho', url: 'https://example.com/base' }] } };
+const line = (hosts: Sources) => JSON.stringify({ titleId, hosts });
+
+test('shows the first result while the stream is open and merges chunked UTF-8 records', async t => {
+	const stream = new TransformStream<Uint8Array, Uint8Array>();
+	const writer = stream.writable.getWriter();
+	const controller = new AbortController();
+	t.mock.method(globalThis, 'fetch', async (input: string, init: RequestInit) => {
+		const url = new URL(input);
+		assert.equal(url.pathname, '/search');
+		assert.equal(url.searchParams.get('titleId'), titleId);
+		assert.equal(url.searchParams.get('title'), title);
+		assert.equal(new Headers(init.headers).get('Accept'), 'application/x-ndjson');
+		assert.equal(init.signal, controller.signal);
+		return new Response(stream.readable, { headers });
+	});
+	const updates: Sources[] = [];
+	let notify!: () => void;
+	const ready = new Promise<void>(resolve => { notify = resolve; });
+	const lookup = lookupSources(titleId, title, controller.signal, hosts => {
+		updates.push(hosts);
+		notify();
+	});
+	const encoder = new TextEncoder();
+	const bytes = encoder.encode(line(first) + '\n');
+	const split = bytes.indexOf(0xc3) + 1;
+	await writer.write(bytes.slice(0, split));
+	await writer.write(bytes.slice(split));
+	await ready;
+	assert.deepEqual(updates, [first]);
+
+	const second = { B: { error: 'unavailable' } };
+	const third = { C: { dlc: [] } };
+	await writer.write(encoder.encode(`${line(second)}\n${line(third)}`));
+	await writer.close();
+	await lookup;
+	assert.deepEqual(updates, [first, { ...first, ...second }, { ...first, ...second, ...third }]);
+});
+
+test('accepts the combined JSON response and reports API validation errors', async t => {
+	const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ titleId, hosts: first }));
+	const signal = new AbortController().signal;
+	const updates: Sources[] = [];
+	await lookupSources(titleId, title, signal, hosts => updates.push(hosts));
+	fetch.mock.mockImplementation(async () => Response.json({ error: 'invalid title' }, { status: 400 }));
+	await assert.rejects(lookupSources(titleId, title, signal, hosts => updates.push(hosts)), /invalid title/);
+	assert.deepEqual(updates, [first]);
+});
+
+test('an invalid later record cannot replace valid results or mix in another title', async t => {
+	const other = JSON.stringify({ titleId: '0100ABC000002000', hosts: { B: {} } });
+	t.mock.method(globalThis, 'fetch', async () => new Response(`${line(first)}\n${other}\n`, { headers }));
+	const updates: Sources[] = [];
+	await assert.rejects(lookupSources(titleId, title, new AbortController().signal, hosts => updates.push(hosts)));
+	assert.deepEqual(updates, [first]);
+});
+
+test('aborting a lookup stops updates even for records in the same chunk', async t => {
+	t.mock.method(globalThis, 'fetch', async () => new Response(`${line(first)}\n${line({ B: {} })}\n`, { headers }));
+	const controller = new AbortController();
+	const updates: Sources[] = [];
+	await assert.rejects(lookupSources(titleId, title, controller.signal, hosts => {
+		updates.push(hosts);
+		controller.abort();
+	}), { name: 'AbortError' });
+	assert.deepEqual(updates, [first]);
+});
