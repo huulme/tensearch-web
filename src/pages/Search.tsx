@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import { useRoute } from 'preact-iso';
 import { catalogIcon, gamePath, proxiedImage, searchGames, searchIndexPath, type SearchGame } from '../catalog';
 import { SearchIcon, WarningIcon } from '../components/Icons';
@@ -33,19 +33,24 @@ export function Search() {
 			</Status>
 		);
 	}
-	return <Results key={q} q={q} />;
+	return <Results q={q} />;
 }
 
 function Results({ q }: { q: string }) {
-	const [items, setItems] = useState<SearchGame[] | null>(null);
+	const [games, setGames] = useState<SearchGame[] | null>(null);
+	const items = useMemo(() => games && searchGames(games, q), [games, q]);
 	const [limit, setLimit] = useState(pageSize);
 	const [error, setError] = useState<string | null>(null);
 
+	useLayoutEffect(() => setLimit(pageSize), [q]);
+
 	useEffect(() => {
+		if (games) return;
 		let cancelled = false;
+		setError(null);
 		loadIndex()
 			.then(games => {
-				if (!cancelled) setItems(searchGames(games, q));
+				if (!cancelled) setGames(games);
 			})
 			.catch((err: unknown) => {
 				if (!cancelled) setError(err instanceof Error ? err.message : 'search failed');
@@ -54,7 +59,7 @@ function Results({ q }: { q: string }) {
 		return () => {
 			cancelled = true;
 		};
-	}, [q]);
+	}, [games, q]);
 
 	if (error) {
 		return (
@@ -66,7 +71,7 @@ function Results({ q }: { q: string }) {
 
 	return (
 		<section class="py-8">
-			<div class="mb-6 flex items-baseline justify-between gap-4">
+			<div aria-live="polite" aria-atomic="true" class="mb-6 flex items-baseline justify-between gap-4">
 				<h1 class="min-w-0 truncate text-2xl font-bold tracking-tight text-ink">
 					<span class="text-muted font-medium">results for </span>“{q}”
 				</h1>

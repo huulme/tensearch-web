@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import type { JSX } from 'preact';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 import { gamePath } from '../catalog';
 import { CloseIcon, SearchIcon } from './Icons';
@@ -8,6 +9,9 @@ type SearchBarProps = {
 	autoFocus?: boolean;
 	class?: string;
 };
+
+// The home input is replaced by the header input on the first live search.
+let homeDraft: { value: string; start: number | null; end: number | null } | undefined;
 
 function queryFromPath(path: string): string {
 	const match = path.match(/^\/search\/(.+)$/);
@@ -20,32 +24,77 @@ function queryFromPath(path: string): string {
 }
 
 export function SearchBar({ size = 'sm', autoFocus = false, class: className = '' }: SearchBarProps) {
-	const { route, path, query } = useLocation();
+	const { route, path, query, url } = useLocation();
+	const large = size === 'lg';
+	const isSearch = path === '/search' || path.startsWith('/search/');
 	const routeQuery = path === '/search' ? query.q ?? '' : queryFromPath(path);
-	const [value, setValue] = useState(routeQuery);
+	const [value, setValue] = useState(homeDraft?.value ?? routeQuery);
 	const inputRef = useRef<HTMLInputElement>(null);
+	const timer = useRef<number>();
 
-	useEffect(() => {
-		setValue(routeQuery);
-	}, [path, routeQuery]);
+	function cancelSearch() {
+		window.clearTimeout(timer.current);
+	}
 
-	useEffect(() => {
-		if (autoFocus) inputRef.current?.focus();
+	useLayoutEffect(() => {
+		// Keep spaces typed between words while the URL uses the trimmed query.
+		setValue(current => current.trim() === routeQuery ? current : routeQuery);
+		return cancelSearch;
+	}, [url, routeQuery]);
+
+	useLayoutEffect(() => {
+		if (autoFocus || homeDraft) inputRef.current?.focus();
+		if (homeDraft) {
+			inputRef.current?.setSelectionRange(homeDraft.start, homeDraft.end);
+			homeDraft = undefined;
+		}
 	}, [autoFocus]);
+
+	function search(q: string, live: boolean) {
+		if (/^[a-f0-9]{16}$/i.test(q)) {
+			location.assign(gamePath(q));
+			return;
+		}
+		if (q === routeQuery) return;
+
+		const input = inputRef.current;
+		if (live && large && input && input === document.activeElement) {
+			homeDraft = { value: input.value, start: input.selectionStart, end: input.selectionEnd };
+		}
+		// Browsers resolve these two names as relative path segments.
+		const target = q === '.' || q === '..' ? `/search?q=${q}` : `/search/${encodeURIComponent(q)}`;
+		route(target, live && isSearch);
+	}
+
+	function handleInput(next: string, composing = false) {
+		setValue(next);
+		cancelSearch();
+		const q = next.trim();
+		if (composing || q === routeQuery) return;
+		if (!q) {
+			if (isSearch) route('/search', true);
+			return;
+		}
+		timer.current = window.setTimeout(() => search(q, true), 250);
+	}
 
 	function handleSubmit(e: Event) {
 		e.preventDefault();
+		cancelSearch();
 		const query = value.trim();
 		if (!query) {
 			inputRef.current?.focus();
 			return;
 		}
 		inputRef.current?.blur();
-		if (/^[a-f0-9]{16}$/i.test(query)) location.assign(gamePath(query));
-		else route(`/search/${encodeURIComponent(query)}`);
+		search(query, false);
 	}
 
-	const large = size === 'lg';
+	// Preact preserves the case of composition event names in Chromium.
+	const compositionEvents = {
+		oncompositionstart: cancelSearch,
+		oncompositionend: (e: JSX.TargetedCompositionEvent<HTMLInputElement>) => handleInput(e.currentTarget.value),
+	};
 
 	return (
 		<form
@@ -67,7 +116,8 @@ export function SearchBar({ size = 'sm', autoFocus = false, class: className = '
 				name="q"
 				maxLength={256}
 				value={value}
-				onInput={(e) => setValue(e.currentTarget.value)}
+				onInput={(e) => handleInput(e.currentTarget.value, e.isComposing)}
+				{...compositionEvents}
 				placeholder={large ? 'search by game name or title id…' : 'search games…'}
 				aria-label="search games"
 				autoComplete="off"
@@ -81,7 +131,7 @@ export function SearchBar({ size = 'sm', autoFocus = false, class: className = '
 					type="button"
 					aria-label="clear search"
 					onClick={() => {
-						setValue('');
+						handleInput('');
 						inputRef.current?.focus();
 					}}
 					class="mr-1 grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted transition-colors hover:bg-surface-hover hover:text-ink"
