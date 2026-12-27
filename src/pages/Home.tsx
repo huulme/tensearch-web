@@ -1,6 +1,5 @@
 import { SearchBar } from '../components/SearchBar';
 import { DiscordIcon } from '../components/Icons';
-import { catalogPath } from '../catalog';
 
 const POPULAR = [
 	{ label: 'Mario', q: 'mario' },
@@ -36,17 +35,6 @@ export function Home() {
 					</a>
 				))}
 			</div>
-
-			<section class="mt-14 max-w-2xl">
-				<h2 class="text-xl font-bold text-ink">Find a Nintendo Switch title ID</h2>
-				<p class="mt-2 text-sm leading-relaxed text-muted">
-					A title ID is a 16-character hexadecimal identifier. Start with a game name to find its base-game
-					title ID, or paste an ID into the search box to go directly to that title.
-				</p>
-				<a href={catalogPath} target="_top" class="mt-3 inline-block font-semibold text-accent-text hover:underline">
-					Browse the Nintendo Switch game catalog
-				</a>
-			</section>
 
 			<a
 				href="https://discord.com/invite/9xKzzdabKC"
