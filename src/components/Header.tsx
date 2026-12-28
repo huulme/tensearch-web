@@ -20,8 +20,7 @@ export function Header() {
 	const donateButtonRef = useRef<HTMLButtonElement>(null);
 	const isHome = path === '/';
 
-	// Game and catalog links load a new document. Restore this tab's open popup
-	// on navigation, including when the browser restores a cached history entry.
+	// Restore this tab's open popup after a reload or a return from the back-forward cache.
 	useLayoutEffect(() => {
 		function restoreDonation() {
 			try {

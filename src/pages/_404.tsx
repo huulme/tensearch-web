@@ -13,7 +13,7 @@ export function NotFound() {
 					<ArrowLeftIcon class="size-4" />
 					back home
 				</a>
-				<a href={catalogPath} target="_top" class={buttonGhost}>
+				<a href={catalogPath} class={buttonGhost}>
 					browse games
 				</a>
 			</div>

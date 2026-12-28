@@ -10,7 +10,7 @@ export function Breadcrumbs({ game }: { game?: CatalogGame }) {
 					<li key={path} aria-current="page" class="truncate">{name}</li>
 				) : (
 					<li key={path} class="flex shrink-0 items-center gap-2">
-						<a href={path} target="_top" class="font-medium text-accent-text hover:underline">{name}</a>
+						<a href={path} class="font-medium text-accent-text hover:underline">{name}</a>
 						<span aria-hidden="true">/</span>
 					</li>
 				))}

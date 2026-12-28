@@ -48,7 +48,7 @@ function Directory({ groups }: { groups: CatalogGroup[] }) {
 					</h2>
 					<div class="catalog-links">
 						{links.map(({ titleId, label }) => (
-							<a key={titleId} href={gamePath(titleId)} target="_top">{label}</a>
+							<a key={titleId} href={gamePath(titleId)}>{label}</a>
 						))}
 					</div>
 				</section>

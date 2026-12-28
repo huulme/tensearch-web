@@ -52,7 +52,8 @@ export function SearchBar({ size = 'sm', autoFocus = false, class: className = '
 
 	function search(q: string, live: boolean) {
 		if (/^[a-f0-9]{16}$/i.test(q)) {
-			location.assign(gamePath(q));
+			const target = gamePath(q);
+			if (location.pathname !== target) route(target);
 			return;
 		}
 		if (q === routeQuery) return;
@@ -64,6 +65,7 @@ export function SearchBar({ size = 'sm', autoFocus = false, class: className = '
 		// Browsers resolve these two names as relative path segments.
 		const target = q === '.' || q === '..' ? `/search?q=${q}` : `/search/${encodeURIComponent(q)}`;
 		route(target, live && isSearch);
+		if (live && isSearch) window.scrollTo(0, 0);
 	}
 
 	function handleInput(next: string, composing = false) {

@@ -7,6 +7,7 @@ import { Status, buttonGhost } from '../components/ui';
 
 const pageSize = 25;
 let index: Promise<SearchGame[]> | undefined;
+let cachedGames: SearchGame[] | null = null;
 
 function loadIndex() {
 	index ??= fetch(searchIndexPath)
@@ -14,7 +15,8 @@ function loadIndex() {
 			if (!res.ok) throw new Error(`request failed (${res.status})`);
 			const games = await res.json();
 			if (!Array.isArray(games)) throw new Error('invalid search index');
-			return games as SearchGame[];
+			cachedGames = games as SearchGame[];
+			return cachedGames;
 		})
 		.catch(error => {
 			index = undefined;
@@ -37,12 +39,19 @@ export function Search() {
 }
 
 function Results({ q }: { q: string }) {
-	const [games, setGames] = useState<SearchGame[] | null>(null);
+	// Render the previous list immediately so Back can restore its scroll position.
+	const [games, setGames] = useState(cachedGames);
 	const items = useMemo(() => games && searchGames(games, q), [games, q]);
 	const [limit, setLimit] = useState(pageSize);
 	const [error, setError] = useState<string | null>(null);
 
-	useLayoutEffect(() => setLimit(pageSize), [q]);
+	useLayoutEffect(() => setLimit(history.state?.searchLimit ?? pageSize), [q]);
+
+	function showMore() {
+		const searchLimit = limit + pageSize;
+		history.replaceState({ ...history.state, searchLimit }, '');
+		setLimit(searchLimit);
+	}
 
 	useEffect(() => {
 		if (games) return;
@@ -101,7 +110,7 @@ function Results({ q }: { q: string }) {
 			)}
 			{items && items.length > limit && (
 				<div class="mt-6 text-center">
-					<button class={buttonGhost} type="button" onClick={() => setLimit(limit + pageSize)}>
+					<button class={buttonGhost} type="button" onClick={showMore}>
 						show more games
 					</button>
 				</div>
@@ -120,7 +129,6 @@ function Listing({ item, index }: { item: SearchGame; index: number }) {
 	return (
 		<a
 			href={gamePath(item.titleId)}
-			target="_top"
 			style={{ animationDelay: `${Math.min(index, 15) * 30}ms` }}
 			class="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition-all animate-rise hover:-translate-y-1 hover:border-line-strong hover:shadow-xl hover:shadow-accent/10"
 		>

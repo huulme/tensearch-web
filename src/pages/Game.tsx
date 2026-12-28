@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'preact/hooks';
-import { useRoute } from 'preact-iso';
+import { useLocation, useRoute } from 'preact-iso';
 import { catalogIcon, proxiedImage, type CatalogGame } from '../catalog';
 import { CatalogData } from '../catalog-data';
 import { Breadcrumbs } from '../components/Breadcrumbs';
@@ -143,10 +143,11 @@ function GameDetails({ game }: { game: CatalogGame }) {
 }
 
 function BackLink() {
+	const { back, route } = useLocation();
 	return (
 		<button
 			type="button"
-			onClick={() => (history.length > 1 ? history.back() : location.assign('/'))}
+			onClick={() => (history.length > 1 ? back() : route('/'))}
 			class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 -ml-2 text-sm font-medium text-muted transition-colors hover:bg-surface-hover hover:text-ink"
 		>
 			<ArrowLeftIcon class="size-4" />
