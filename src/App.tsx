@@ -71,7 +71,6 @@ function Site({ initialData }: { initialData?: CatalogPageData }) {
 			<CatalogData.Provider value={page.data}>
 				<Header />
 				<main class="mx-auto w-full max-w-6xl flex-1 px-4" aria-busy={loading}>
-					{loading && <progress class="fixed inset-x-0 top-0 z-50 h-1 w-full accent-accent" aria-label="loading page" />}
 					{page.failed ? (
 						<Status icon={<WarningIcon class="size-7" />} title="couldn’t load this page">
 							<button type="button" disabled={loading} class={buttonPrimary} onClick={retry}>try again</button>
