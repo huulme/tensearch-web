@@ -3,9 +3,10 @@ import { Modal } from './Modal';
 import { buttonGhost, buttonPrimary } from './ui';
 
 export const donationPanelId = 'donation-panel';
+export type DonationMode = 'prompt' | 'modal';
 
 type DonateProps = {
-	mode: 'prompt' | 'modal' | null;
+	mode: DonationMode | null;
 	onClose: () => void;
 };
 
@@ -28,7 +29,7 @@ export function Donate({ mode, onClose }: DonateProps) {
 			<button type="button" class={buttonGhost} onClick={onClose}>
 				maybe later
 			</button>
-			<a href="https://ko-fi.com/hulme" target="_blank" rel="noreferrer" class={buttonPrimary} onClick={onClose}>
+			<a href="https://ko-fi.com/hulme" target="_blank" rel="noreferrer" class={buttonPrimary}>
 				<HeartIcon class="size-4" />
 				donate on ko-fi
 			</a>
@@ -37,7 +38,7 @@ export function Donate({ mode, onClose }: DonateProps) {
 
 	if (mode === 'modal') {
 		return (
-			<Modal open onClose={onClose} title={title} footer={actions}>
+			<Modal open onClose={onClose} dismissOnBackdropOrEscape={false} title={title} footer={actions}>
 				<p class="leading-relaxed">{message}</p>
 			</Modal>
 		);
@@ -48,9 +49,6 @@ export function Donate({ mode, onClose }: DonateProps) {
 			id={donationPanelId}
 			aria-labelledby="donation-panel-title"
 			class="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border border-line bg-surface p-4 shadow-xl motion-safe:animate-rise sm:right-6 sm:bottom-6 sm:left-auto sm:w-96"
-			onKeyDown={(event) => {
-				if (event.key === 'Escape') onClose();
-			}}
 		>
 			<div class="flex items-center justify-between gap-3">
 				<h2 id="donation-panel-title" class="font-semibold text-ink">{title}</h2>

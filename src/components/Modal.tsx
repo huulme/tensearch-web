@@ -5,12 +5,13 @@ import { CloseIcon } from './Icons';
 type ModalProps = {
 	open: boolean;
 	onClose: () => void;
+	dismissOnBackdropOrEscape?: boolean;
 	title: string;
 	children: ComponentChildren;
 	footer?: ComponentChildren;
 };
 
-export function Modal({ open, onClose, title, children, footer }: ModalProps) {
+export function Modal({ open, onClose, dismissOnBackdropOrEscape = true, title, children, footer }: ModalProps) {
 	const panelRef = useRef<HTMLDivElement>(null);
 	const closeRef = useRef(onClose);
 	closeRef.current = onClose;
@@ -21,7 +22,7 @@ export function Modal({ open, onClose, title, children, footer }: ModalProps) {
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key === 'Escape') closeRef.current();
 		};
-		document.addEventListener('keydown', onKey);
+		if (dismissOnBackdropOrEscape) document.addEventListener('keydown', onKey);
 		document.body.style.overflow = 'hidden';
 		panelRef.current?.focus();
 		return () => {
@@ -29,14 +30,14 @@ export function Modal({ open, onClose, title, children, footer }: ModalProps) {
 			document.body.style.overflow = '';
 			previous?.focus?.();
 		};
-	}, [open]);
+	}, [open, dismissOnBackdropOrEscape]);
 
 	if (!open) return null;
 
 	return (
 		<div
 			class="fixed inset-0 z-50 flex items-end justify-center bg-overlay p-4 backdrop-blur-sm animate-fade-in sm:items-center"
-			onClick={onClose}
+			onClick={dismissOnBackdropOrEscape ? onClose : undefined}
 		>
 			<div
 				ref={panelRef}

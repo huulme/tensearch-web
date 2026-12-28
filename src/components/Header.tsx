@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 import { SearchBar } from './SearchBar';
-import { Donate, donationPanelId } from './Donate';
+import { Donate, donationPanelId, type DonationMode } from './Donate';
 import { Settings } from './Settings';
 import { CogIcon, DiscordIcon, HeartIcon, Logo } from './Icons';
 
@@ -9,63 +9,70 @@ const iconButton =
 	'grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl text-muted transition-colors hover:bg-surface-hover hover:text-ink';
 
 const DONATION_PROMPT_KEY = 'tensearch:donation-prompt';
+const DONATION_MODE_KEY = 'tensearch:donation-mode';
 const DONATION_PROMPT_DELAY = 5_000;
 const DONATION_PROMPT_COOLDOWN = 24 * 60 * 60 * 1000;
 
 export function Header() {
 	const { path } = useLocation();
-	const [donationMode, setDonationMode] = useState<'prompt' | 'modal' | null>(null);
+	const [donationMode, setDonationMode] = useState<DonationMode | null>(null);
 	const [settingsOpen, setSettingsOpen] = useState(false);
 	const donateButtonRef = useRef<HTMLButtonElement>(null);
 	const isHome = path === '/';
 
+	// Game and catalog links load a new document. Restore this tab's open popup
+	// on navigation, including when the browser restores a cached history entry.
+	useLayoutEffect(() => {
+		function restoreDonation() {
+			try {
+				const mode = sessionStorage.getItem(DONATION_MODE_KEY);
+				setDonationMode(mode === 'prompt' || mode === 'modal' ? mode : null);
+			} catch {
+				// The popup still works on this page without session storage.
+			}
+		}
+
+		restoreDonation();
+		window.addEventListener('pageshow', restoreDonation);
+		return () => window.removeEventListener('pageshow', restoreDonation);
+	}, []);
+
 	useEffect(() => {
 		if (donationMode || settingsOpen) return;
-
-		let timer: number | undefined;
-		const schedulePrompt = () => {
-			window.clearTimeout(timer);
-			if (document.visibilityState !== 'visible') return;
-
-			timer = window.setTimeout(() => {
-				if (document.visibilityState !== 'visible') return;
-
-				try {
-					const now = Date.now();
-					const lastShown = localStorage.getItem(DONATION_PROMPT_KEY);
-					if (lastShown !== null && now - Number(lastShown) < DONATION_PROMPT_COOLDOWN) return;
-					localStorage.setItem(DONATION_PROMPT_KEY, String(now));
-				} catch {
-					// Skip automatic prompts if the cooldown cannot be saved.
-					return;
-				}
-
-				setDonationMode('prompt');
-			}, DONATION_PROMPT_DELAY);
-		};
-
-		schedulePrompt();
-		document.addEventListener('visibilitychange', schedulePrompt);
-		return () => {
-			window.clearTimeout(timer);
-			document.removeEventListener('visibilitychange', schedulePrompt);
-		};
+		const timer = window.setTimeout(() => openDonation('prompt'), DONATION_PROMPT_DELAY);
+		return () => window.clearTimeout(timer);
 	}, [path, donationMode, settingsOpen]);
 
-	function openDonation() {
+	function updateDonation(mode: DonationMode | null) {
 		try {
-			localStorage.setItem(DONATION_PROMPT_KEY, String(Date.now()));
+			if (mode) sessionStorage.setItem(DONATION_MODE_KEY, mode);
+			else sessionStorage.removeItem(DONATION_MODE_KEY);
 		} catch {
-			// The header button still works without storage.
+			// Keep the in-memory state usable when storage is blocked.
 		}
-		setDonationMode('modal');
+		setDonationMode(mode);
+	}
+
+	function openDonation(mode: DonationMode) {
+		try {
+			const now = Date.now();
+			if (mode === 'prompt') {
+				const lastShown = localStorage.getItem(DONATION_PROMPT_KEY);
+				if (lastShown !== null && now - Number(lastShown) < DONATION_PROMPT_COOLDOWN) return;
+			}
+			localStorage.setItem(DONATION_PROMPT_KEY, String(now));
+		} catch {
+			// Only automatic prompts require a saved cooldown.
+			if (mode === 'prompt') return;
+		}
+		updateDonation(mode);
 	}
 
 	function closeDonation() {
 		if (document.getElementById(donationPanelId)?.contains(document.activeElement)) {
 			donateButtonRef.current?.focus();
 		}
-		setDonationMode(null);
+		updateDonation(null);
 	}
 
 	return (
@@ -98,7 +105,7 @@ export function Header() {
 							ref={donateButtonRef}
 							type="button"
 							class={iconButton}
-							onClick={openDonation}
+							onClick={() => openDonation('modal')}
 							aria-label="donate"
 							aria-haspopup="dialog"
 							title="donate"
@@ -108,10 +115,7 @@ export function Header() {
 						<button
 							type="button"
 							class={iconButton}
-							onClick={() => {
-								setDonationMode(null);
-								setSettingsOpen(true);
-							}}
+							onClick={() => setSettingsOpen(true)}
 							aria-label="settings"
 							title="settings"
 						>
