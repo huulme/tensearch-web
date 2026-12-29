@@ -36,7 +36,7 @@ export function Modal({ open, onClose, dismissOnBackdropOrEscape = true, title, 
 
 	return (
 		<div
-			class="fixed inset-0 z-50 flex items-end justify-center bg-overlay p-4 backdrop-blur-sm animate-fade-in sm:items-center"
+			class="fixed inset-0 z-50 flex items-end justify-center bg-overlay p-4 backdrop-blur-sm motion-safe:animate-fade-in sm:items-center"
 			onClick={dismissOnBackdropOrEscape ? onClose : undefined}
 		>
 			<div
@@ -45,7 +45,7 @@ export function Modal({ open, onClose, dismissOnBackdropOrEscape = true, title, 
 				aria-modal="true"
 				aria-label={title}
 				tabIndex={-1}
-				class="w-full max-w-md rounded-2xl border border-line bg-surface shadow-2xl outline-none animate-pop-in"
+				class="w-full max-w-md rounded-2xl border border-line bg-surface outline-none"
 				onClick={(e) => e.stopPropagation()}
 			>
 				<div class="flex items-center justify-between gap-4 border-b border-line px-5 py-4">

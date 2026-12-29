@@ -48,7 +48,7 @@ export function Donate({ mode, onClose }: DonateProps) {
 		<aside
 			id={donationPanelId}
 			aria-labelledby="donation-panel-title"
-			class="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border border-line bg-surface p-4 shadow-xl motion-safe:animate-rise sm:right-6 sm:bottom-6 sm:left-auto sm:w-96"
+			class="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border border-line-strong bg-surface p-4 motion-safe:animate-fade-in sm:right-6 sm:bottom-6 sm:left-auto sm:w-96"
 		>
 			<div class="flex items-center justify-between gap-3">
 				<h2 id="donation-panel-title" class="font-semibold text-ink">{title}</h2>

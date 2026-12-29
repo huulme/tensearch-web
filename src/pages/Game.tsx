@@ -160,7 +160,7 @@ function GameHero({ game }: { game: CatalogGame }) {
 	const { name, titleId, bannerUrl, publisher, released, summary, categories } = game;
 	const iconUrl = catalogIcon(game);
 	return (
-		<div class="overflow-hidden rounded-3xl border border-line bg-surface animate-rise">
+		<div class="overflow-hidden rounded-3xl border border-line bg-surface">
 			<div class="relative h-40 bg-linear-to-br from-accent/20 to-surface-hover sm:h-64">
 				{bannerUrl && (
 					<img src={proxiedImage(bannerUrl, 1280)} alt="" fetchpriority="high" class="size-full object-cover" />
@@ -174,10 +174,10 @@ function GameHero({ game }: { game: CatalogGame }) {
 						alt={`${name} cover art`}
 						width="128"
 						height="128"
-						class="size-24 shrink-0 rounded-2xl border-4 border-surface object-cover shadow-xl sm:size-32"
+						class="size-24 shrink-0 rounded-2xl border-4 border-surface object-cover sm:size-32"
 					/>
 				) : (
-					<div class="grid size-24 shrink-0 place-items-center rounded-2xl border-4 border-surface bg-surface-hover text-muted shadow-xl sm:size-32">
+					<div class="grid size-24 shrink-0 place-items-center rounded-2xl border-4 border-surface bg-surface-hover text-muted sm:size-32">
 						<SearchIcon class="size-10 opacity-40" />
 					</div>
 				)}
@@ -237,7 +237,7 @@ function HostCard({ name, source }: { name: string; source: HostSource }) {
 	const total = countLinks(source);
 
 	return (
-		<article class="overflow-hidden rounded-2xl border border-line bg-surface animate-rise">
+		<article class="overflow-hidden rounded-2xl border border-line bg-surface">
 			<header class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-5 py-4">
 				<h3 class="text-lg font-bold text-ink">{name}</h3>
 				<span class="rounded-md bg-surface-hover px-2 py-0.5 text-xs font-medium text-muted">
@@ -317,7 +317,7 @@ function MirrorList({ links }: { links: GameLink[] }) {
 								href={url}
 								target="_blank"
 								rel="noreferrer"
-								class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-on-accent transition-all hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-md"
+								class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-on-accent transition motion-safe:hover:-translate-y-px hover:bg-accent-hover"
 							>
 								<DownloadIcon class="size-4" />
 								{label}

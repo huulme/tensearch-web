@@ -13,23 +13,22 @@ const POPULAR = [
 export function Home() {
 	return (
 		<section class="relative flex flex-col items-center pt-20 pb-10 text-center sm:pt-28">
-
-			<h1 class="text-5xl font-extrabold tracking-tight text-ink sm:text-6xl animate-rise">
-				ten<span class="text-accent-text">search</span>
+			<h1 class="-my-1.5 rounded-2xl bg-wordmark-bg px-4 py-1.5 text-5xl font-extrabold tracking-tight text-wordmark sm:text-6xl">
+				tensearch
 			</h1>
-			<p class="mt-4 max-w-xl text-balance text-muted sm:text-lg animate-rise">
+			<p class="mt-4 max-w-xl text-balance text-muted sm:text-lg">
 				Find Nintendo Switch games by name or title ID and check available base game, update, and DLC sources.
 			</p>
 
-			<SearchBar size="lg" autoFocus class="mt-10 w-full max-w-2xl animate-rise" />
+			<SearchBar size="lg" autoFocus class="mt-10 w-full max-w-2xl" />
 
-			<div class="mt-6 flex flex-wrap items-center justify-center gap-2 animate-rise">
+			<div class="mt-6 flex flex-wrap items-center justify-center gap-2">
 				<span class="mr-1 text-sm text-muted">popular:</span>
 				{POPULAR.map((item) => (
 					<a
 						key={item.q}
 						href={`/search/${encodeURIComponent(item.q)}`}
-						class="rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-medium text-ink transition-all hover:-translate-y-0.5 hover:border-line-strong hover:bg-surface-hover"
+						class="rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-medium text-ink transition motion-safe:hover:-translate-y-px hover:border-line-strong hover:bg-surface-hover"
 					>
 						{item.label}
 					</a>
@@ -40,7 +39,7 @@ export function Home() {
 				href="https://discord.com/invite/9xKzzdabKC"
 				target="_blank"
 				rel="noreferrer"
-				class="mt-12 flex max-w-md items-center gap-4 rounded-2xl border border-line bg-surface p-4 text-left transition-colors hover:border-line-strong animate-rise"
+				class="mt-12 flex max-w-md items-center gap-4 rounded-2xl border border-line bg-surface p-4 text-left hover:border-line-strong"
 			>
 				<span class="grid size-11 shrink-0 place-items-center rounded-xl bg-accent/20 text-accent-text">
 					<DiscordIcon class="size-6" />

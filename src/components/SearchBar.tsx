@@ -103,12 +103,12 @@ export function SearchBar({ size = 'sm', autoFocus = false, class: className = '
 			role="search"
 			action="/search"
 			onSubmit={handleSubmit}
-			class={`group relative flex items-center rounded-2xl border-2 border-line bg-surface transition-all focus-within:border-accent hover:border-line-strong focus-within:hover:border-accent ${
-				large ? 'h-14 shadow-lg shadow-accent/10 focus-within:shadow-accent/25' : 'h-10'
+			class={`group relative flex items-center rounded-2xl border-2 border-line bg-surface focus-within:border-accent hover:border-line-strong focus-within:hover:border-accent ${
+				large ? 'h-14' : 'h-10'
 			} ${className}`}
 		>
 			<SearchIcon
-				class={`pointer-events-none shrink-0 text-muted transition-colors group-focus-within:text-accent-text ${
+				class={`pointer-events-none shrink-0 text-muted group-focus-within:text-accent-text ${
 					large ? 'ml-4 size-6' : 'ml-3 size-4.5'
 				}`}
 			/>

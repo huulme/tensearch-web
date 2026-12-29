@@ -78,10 +78,10 @@ export function Header() {
 		<>
 			<header class="sticky top-0 z-40 border-b border-line bg-canvas/80 backdrop-blur-md">
 				<nav class="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
-					<a href="/" class="flex shrink-0 items-center gap-2.5 rounded-xl" aria-label="tensearch home">
+					<a href="/" class="flex shrink-0 items-center gap-2.5 rounded-xl bg-wordmark-bg" aria-label="tensearch home">
 						<Logo class="size-9" />
-						<span class={`text-lg font-bold tracking-tight text-ink ${isHome ? '' : 'hidden md:inline'}`}>
-							ten<span class="text-accent-text">search</span>
+						<span class={`pr-3 text-lg font-bold tracking-tight text-wordmark ${isHome ? '' : 'hidden md:inline'}`}>
+							tensearch
 						</span>
 					</a>
 	

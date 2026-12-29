@@ -103,8 +103,8 @@ function Results({ q }: { q: string }) {
 				</Status>
 			) : (
 				<Grid>
-					{items.slice(0, limit).map((item, i) => (
-						<Listing key={item.titleId} item={item} index={i} />
+					{items.slice(0, limit).map(item => (
+						<Listing key={item.titleId} item={item} />
 					))}
 				</Grid>
 			)}
@@ -123,14 +123,13 @@ function Grid({ children }: { children: ComponentChildren }) {
 	return <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">{children}</div>;
 }
 
-function Listing({ item, index }: { item: SearchGame; index: number }) {
+function Listing({ item }: { item: SearchGame }) {
 	const icon = catalogIcon(item);
 	const year = item.released?.slice(0, 4);
 	return (
 		<a
 			href={gamePath(item.titleId)}
-			style={{ animationDelay: `${Math.min(index, 15) * 30}ms` }}
-			class="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition-all animate-rise hover:-translate-y-1 hover:border-line-strong hover:shadow-xl hover:shadow-accent/10"
+			class="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition motion-safe:animate-result-in motion-safe:hover:-translate-y-0.5 hover:border-line-strong hover:bg-surface-hover"
 		>
 			<div class="aspect-square overflow-hidden bg-surface-hover">
 				{icon ? (
@@ -138,7 +137,7 @@ function Listing({ item, index }: { item: SearchGame; index: number }) {
 						src={proxiedImage(icon, 512)}
 						alt=""
 						loading="lazy"
-						class="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+						class="size-full object-cover"
 					/>
 				) : (
 					<div class="grid size-full place-items-center text-muted">

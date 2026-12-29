@@ -20,19 +20,22 @@ Guidance and instructions for AI agents and automated contributors working on **
 * **Routing:** `preact-iso` (`LocationProvider`, `Router`, `Route`, `useRoute`, `useLocation`).
 * **Styling:** Tailwind CSS v4 (`tailwindcss` and `@tailwindcss/vite`).
 * **Build System:** Vite v7.
-* **Package Manager:** npm.
+* **Package Manager & Development Runtime:** Bun (version pinned in `package.json`).
 
 ---
 
 ## 3. Common Development Commands
 
-* `npm run dev`: Launch Vite local development server.
-* `npm run dev:host`: Launch Vite development server accessible across local network.
-* `npm run build`: Compile and bundle production assets to `dist/`.
-* `npm run preview`: Serve the production build locally for verification.
-* `npm test`: Run catalog and routing tests with Node.js 22.18+.
+* `bun install --frozen-lockfile`: Install dependencies from `bun.lock`.
+* `bun run dev`: Launch Vite local development server.
+* `bun run dev:host`: Launch Vite development server accessible across local network.
+* `bun run build`: Compile and bundle production assets to `dist/`.
+* `bun run preview`: Serve the production build locally for verification.
+* `bun test`: Run the test suite.
+* `bun run check`: Check TypeScript types.
+* `bun run lint`: Run Oxlint.
 
-Always run `npm run build` after making changes to ensure TypeScript compilation and Vite bundling succeed without errors.
+Always run `bun run check` and `bun run build` after making changes to ensure TypeScript compilation and Vite bundling succeed without errors.
 
 The web build and dev server read `US.en.json` directly from `blawar/titledb`. Set `TITLEDB_RAW_BASE` to override the download directory, `TITLEDB_FILE` to use a local dump, or `CATALOG_OFFLINE=1` to read `.catalog/US.en.json`. Preview serves the existing build without downloading data. `VITE_API_ORIGIN=http://127.0.0.1:8787` points source lookups at a local Worker.
 

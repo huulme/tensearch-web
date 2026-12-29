@@ -15,45 +15,40 @@
      accent-hover   hovered accent
      accent-text    accent used for text and links
      on-accent      text on top of an accent background
+     wordmark       tensearch lettering
+     wordmark-bg    contrast behind the white lettering in light mode
      overlay        modal backdrop
 */
 
 @theme static {
 	/* neutral */
-	--color-canvas: light-dark(#fdfafb, #180d13);
-	--color-surface: light-dark(#ffffff, #241420);
-	--color-surface-hover: light-dark(#f8ecf3, #3a1f2d);
-	--color-line: light-dark(#f0e0e9, #3a1f2d);
-	--color-line-strong: light-dark(#e4c8d8, #552b3f);
-	--color-ink: light-dark(#38192a, #fcedf5);
-	--color-muted: light-dark(#8a6274, #cba6bb);
+	--color-canvas: light-dark(#fcf8fb, #14131a);
+	--color-surface: light-dark(#ffffff, #201e28);
+	--color-surface-hover: light-dark(#fdebf4, #342536);
+	--color-line: light-dark(#e8dfe7, #36323f);
+	--color-line-strong: light-dark(#d58eb0, #a06385);
+	--color-ink: light-dark(#27202e, #f8f5fb);
+	--color-muted: light-dark(#695e73, #b9b1c3);
 
 	/* accent */
-	--color-accent: light-dark(#eab9dd, #eab9dd);
-	--color-accent-hover: light-dark(#d8abcc, #f5c2e7);
-	--color-accent-text: light-dark(#a85184, #f5c2e7);
-	--color-on-accent: light-dark(#45203a, #45203a);
-	--color-overlay: light-dark(#00000066, #00000099);
+	--color-accent: light-dark(#c62d73, #fba7d0);
+	--color-accent-hover: light-dark(#ab215f, #ffc1df);
+	--color-accent-text: light-dark(#b92769, #ffafd5);
+	--color-on-accent: light-dark(#ffffff, #381528);
+	--color-wordmark: #ffffff;
+	--color-wordmark-bg: light-dark(var(--color-accent), transparent);
+	--color-overlay: light-dark(#25192e66, #09080eb3);
 }
 
 @theme {
-	--animate-fade-in: fade-in 150ms ease-out;
-	--animate-pop-in: pop-in 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
-	--animate-rise: rise 300ms ease-out backwards;
+	--default-transition-duration: 60ms;
+	--default-transition-timing-function: ease-out;
+	--animate-fade-in: fade-in var(--default-transition-duration) ease-out;
+	--animate-result-in: fade-in 140ms ease-out;
 
 	@keyframes fade-in {
 		from { opacity: 0; }
 		to { opacity: 1; }
-	}
-
-	@keyframes pop-in {
-		from { opacity: 0; transform: translateY(8px) scale(0.97); }
-		to { opacity: 1; transform: none; }
-	}
-
-	@keyframes rise {
-		from { opacity: 0; transform: translateY(6px); }
-		to { opacity: 1; transform: none; }
 	}
 }
 

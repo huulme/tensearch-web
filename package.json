@@ -1,12 +1,14 @@
 {
 	"private": true,
 	"type": "module",
+	"packageManager": "bun@1.4.4",
 	"scripts": {
 		"dev": "vite",
 		"dev:host": "vite --host",
-		"test": "node --test \"test/*.test.ts\"",
-	    "lint": "oxlint",
-    	"lint:fix": "oxlint --fix",
+		"test": "bun test",
+		"check": "tsc --noEmit",
+		"lint": "oxlint",
+		"lint:fix": "oxlint --fix",
 		"build": "vite build",
 		"preview": "vite preview"
 	},

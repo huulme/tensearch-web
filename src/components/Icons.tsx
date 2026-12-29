@@ -71,7 +71,7 @@ export function DiscordIcon({ class: className = 'size-5' }: { class?: string })
 
 export function Logo({ class: className = 'size-8' }: { class?: string }) {
 	return (
-		<span class={`${className} grid place-items-center rounded-xl bg-accent text-on-accent shadow-sm`} aria-hidden="true">
+		<span class={`${className} grid place-items-center rounded-xl bg-accent text-on-accent`} aria-hidden="true">
 			<SearchIcon class="size-[60%]" stroke-width={2.5} />
 		</span>
 	);
