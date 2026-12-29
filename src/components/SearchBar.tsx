@@ -58,6 +58,14 @@ export function SearchBar({ size = 'sm', autoFocus = false, class: className = '
 		}
 		if (q === routeQuery) return;
 
+		if (live) {
+			timer.current = window.setTimeout(() => searchByName(q, true), 100);
+		} else {
+			searchByName(q, false);
+		}
+	}
+
+	function searchByName(q: string, live: boolean) {
 		const input = inputRef.current;
 		if (live && large && input && input === document.activeElement) {
 			homeDraft = { value: input.value, start: input.selectionStart, end: input.selectionEnd };
@@ -77,7 +85,7 @@ export function SearchBar({ size = 'sm', autoFocus = false, class: className = '
 			if (isSearch) route('/search', true);
 			return;
 		}
-		timer.current = window.setTimeout(() => search(q, true), 250);
+		search(q, true);
 	}
 
 	function handleSubmit(e: Event) {
