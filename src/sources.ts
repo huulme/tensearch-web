@@ -16,14 +16,57 @@ export type HostSource = {
 	title?: string;
 	link?: string;
 	pubDate?: string;
-	[key: string]: unknown;
 };
 
 export type Sources = Record<string, HostSource | null>;
-type SourceResponse = { titleId: string; hosts: Sources; error?: string };
 
-export const apiOrigin = import.meta.env?.VITE_API_ORIGIN || 'https://api.tensear.ch';
+export const apiOrigin = (import.meta.env?.VITE_API_ORIGIN || 'https://api.tensear.ch').replace(/\/+$/, '');
 const streamType = 'application/x-ndjson';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isHttps(value: unknown): value is string {
+	if (typeof value !== 'string') return false;
+	try {
+		const url = new URL(value);
+		return url.protocol === 'https:' && !url.username && !url.password;
+	} catch {
+		return false;
+	}
+}
+
+function isGameLink(value: unknown): value is GameLink {
+	return isRecord(value) && isHttps(value.url) &&
+		(value.host === null || typeof value.host === 'string') &&
+		(value.version == null || typeof value.version === 'string') &&
+		(value.name === undefined || typeof value.name === 'string') &&
+		(value.dlcId === undefined || typeof value.dlcId === 'string') &&
+		(value.part === undefined || (typeof value.part === 'number' && Number.isSafeInteger(value.part) && value.part > 0));
+}
+
+// A malformed mirror must not prevent the rest of a streamed result rendering.
+function parseSource(value: unknown): HostSource | null {
+	if (value === null) return null;
+	if (!isRecord(value)) return { error: 'invalid source data' };
+	const source: HostSource = {};
+	for (const key of ['title', 'pubDate'] as const) {
+		if (typeof value[key] === 'string') source[key] = value[key];
+	}
+	for (const key of ['notes', 'error'] as const) {
+		if (value[key] === null || typeof value[key] === 'string') source[key] = value[key];
+	}
+	if (isHttps(value.link)) source.link = value.link;
+	for (const key of ['base', 'update', 'dlc'] as const) {
+		const links = value[key];
+		if (links === undefined) continue;
+		const valid = Array.isArray(links) ? links.filter(isGameLink) : [];
+		if (!Array.isArray(links) || links.length !== valid.length) source.error ||= 'some links were invalid';
+		source[key] = valid;
+	}
+	return source;
+}
 
 /** Groups items by a key while preserving first-seen order. */
 export function groupBy<T, K>(items: T[], keyOf: (item: T) => K) {
@@ -51,7 +94,7 @@ export function groupDownloads(links: GameLink[]) {
 			else if ((link.dlcId || link.name) && link.version) label = `download ${link.version}`;
 			return { url: link.url, label };
 		});
-		return { key, name: items[0].name || key, downloads };
+		return { key, name: items[0]?.name || key, downloads };
 	});
 }
 
@@ -61,17 +104,21 @@ export async function lookupSources(titleId: string, title: string, signal: Abor
 	const response = await fetch(`${apiOrigin}/search?${params}`, { signal, headers: { Accept: accept } });
 	let hosts: Sources | undefined;
 
-	function receive(body: SourceResponse | null) {
+	function receive(body: unknown) {
 		if (signal.aborted) throw signal.reason;
-		if (!response.ok) throw new Error(body?.error ?? `request failed (${response.status})`);
-		if (body?.titleId !== titleId || !body.hosts || typeof body.hosts !== 'object' || Array.isArray(body.hosts)) {
+		if (!response.ok) {
+			throw new Error(isRecord(body) && typeof body.error === 'string' ? body.error : `request failed (${response.status})`);
+		}
+		if (!isRecord(body) || body.titleId !== titleId || !isRecord(body.hosts)) {
 			throw new Error('invalid source response');
 		}
-		hosts = { ...hosts, ...body.hosts };
+		const entries = Object.entries(body.hosts);
+		if (entries.length === 0) throw new Error('empty source response');
+		hosts = { ...hosts, ...Object.fromEntries(entries.map(([key, value]) => [key, parseSource(value)])) };
 		onUpdate(hosts);
 	}
 
-	// Older Workers and validation errors return a single JSON response.
+	// The combined response and validation errors use a single JSON document.
 	if (!response.ok || !response.body || !response.headers.get('Content-Type')?.startsWith(streamType)) {
 		receive(await response.json().catch(() => null));
 		return;
@@ -90,4 +137,10 @@ export async function lookupSources(titleId: string, title: string, signal: Abor
 	}), { signal });
 	if (pending.trim()) receive(JSON.parse(pending));
 	if (!hosts) throw new Error('empty source response');
+	// A proxy can close a stream on a complete line. Keep the partial results
+	// visible and offer a retry if any advertised provider is missing.
+	const expected = Number(response.headers.get('X-Provider-Count'));
+	if (Number.isSafeInteger(expected) && expected > Object.keys(hosts).length) {
+		throw new Error('the source stream ended early');
+	}
 }

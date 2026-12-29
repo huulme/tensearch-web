@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { CloseIcon } from './Icons';
 
 type ModalProps = {
@@ -12,42 +12,41 @@ type ModalProps = {
 };
 
 export function Modal({ open, onClose, dismissOnBackdropOrEscape = true, title, children, footer }: ModalProps) {
-	const panelRef = useRef<HTMLDivElement>(null);
-	const closeRef = useRef(onClose);
-	closeRef.current = onClose;
+	const dialogRef = useRef<HTMLDialogElement>(null);
 
-	useEffect(() => {
-		if (!open) return;
-		const previous = document.activeElement as HTMLElement | null;
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key === 'Escape') closeRef.current();
-		};
-		if (dismissOnBackdropOrEscape) document.addEventListener('keydown', onKey);
+	useLayoutEffect(() => {
+		const dialog = dialogRef.current;
+		if (!open || !dialog) return;
+		const overflow = document.body.style.overflow;
+		const trigger = document.activeElement;
+		// A modal dialog makes the rest of the document inert for keyboard
+		// navigation and assistive technology until it closes.
+		dialog.showModal();
 		document.body.style.overflow = 'hidden';
-		panelRef.current?.focus();
 		return () => {
-			document.removeEventListener('keydown', onKey);
-			document.body.style.overflow = '';
-			previous?.focus?.();
+			dialog.close();
+			document.body.style.overflow = overflow;
+			// Preact can detach the dialog before the browser restores focus.
+			if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
 		};
-	}, [open, dismissOnBackdropOrEscape]);
+	}, [open]);
 
 	if (!open) return null;
 
 	return (
-		<div
-			class="fixed inset-0 z-50 flex items-end justify-center bg-overlay p-4 backdrop-blur-sm motion-safe:animate-fade-in sm:items-center"
-			onClick={dismissOnBackdropOrEscape ? onClose : undefined}
+		<dialog
+			ref={dialogRef}
+			aria-label={title}
+			class="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none items-end justify-center bg-transparent p-4 text-ink outline-none backdrop:bg-overlay backdrop:backdrop-blur-sm open:flex motion-safe:animate-fade-in sm:items-center"
+			onCancel={e => {
+				e.preventDefault();
+				if (dismissOnBackdropOrEscape) onClose();
+			}}
+			onClick={e => {
+				if (dismissOnBackdropOrEscape && e.target === e.currentTarget) onClose();
+			}}
 		>
-			<div
-				ref={panelRef}
-				role="dialog"
-				aria-modal="true"
-				aria-label={title}
-				tabIndex={-1}
-				class="w-full max-w-md rounded-2xl border border-line bg-surface outline-none motion-safe:animate-dialog-in"
-				onClick={(e) => e.stopPropagation()}
-			>
+			<div class="max-h-full w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-surface motion-safe:animate-dialog-in">
 				<div class="flex items-center justify-between gap-4 border-b border-line px-5 py-4">
 					<h2 class="text-lg font-semibold text-ink">{title}</h2>
 					<button
@@ -60,9 +59,9 @@ export function Modal({ open, onClose, dismissOnBackdropOrEscape = true, title, 
 					</button>
 				</div>
 				<div class="px-5 py-4 text-muted">{children}</div>
-				{footer && <div class="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}
+				{footer && <div class="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}
 			</div>
-		</div>
+		</dialog>
 	);
 }
 

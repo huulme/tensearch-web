@@ -33,6 +33,10 @@ test('game data must belong to the destination, including after a previous game 
 	assert.equal(readPageData(document, catalogPath), undefined);
 	assert.equal(readPageData(document, '/search/quest'), undefined);
 	assert.equal(readPageData(source(), path), undefined);
+	for (const json of ['{', 'null', '{"game":{"titleId":123}}', `{"game":{"titleId":"${game.titleId}"}}`,
+		JSON.stringify({ game: { ...game, categories: 'action' } }), JSON.stringify({ game: { ...game, icon: 42 } })]) {
+		assert.equal(readPageData({ getElementById: () => ({ textContent: json, innerHTML: '' }) }, path), undefined);
+	}
 });
 
 test('the directory uses prerendered links or development groups, never raw HTML from JSON', () => {
@@ -56,4 +60,6 @@ test('page requests accept same-origin HTML and distinguish missing pages from r
 	assert.equal(await fetchCatalogPage(path, signal), undefined);
 	fetch.mock.mockImplementation(async () => new Response(null, { status: 503 }));
 	await assert.rejects(fetchCatalogPage(path, signal), /503/);
+	fetch.mock.mockImplementation(async () => Response.json({ status: 'ok' }));
+	await assert.rejects(fetchCatalogPage(path, signal), /expected a catalog page/);
 });

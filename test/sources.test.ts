@@ -16,7 +16,7 @@ test('Sakura DLC revisions share a row by ID even when their names differ', () =
 		{ host, dlcId: '010074F013263004', name: 'Wave 4', version: 'v131072', url: '/wave4-new' },
 	]);
 	assert.deepEqual(groups.map(group => group.name), ['DLC Wave 3', 'DLC Wave 4']);
-	assert.deepEqual(groups[1].downloads, [
+	assert.deepEqual(groups[1]?.downloads, [
 		{ url: '/wave4', label: 'download v65536' },
 		{ url: '/wave4-new', label: 'download v131072' },
 	]);
@@ -89,6 +89,19 @@ test('an invalid later record cannot replace valid results or mix in another tit
 	assert.deepEqual(updates, [first]);
 });
 
+test('a stream ending on a valid line must still deliver every advertised provider', async t => {
+	const streaming = { ...headers, 'X-Provider-Count': '2' };
+	const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(`${line(first)}\n${line(first)}\n`, { headers: streaming }));
+	const updates: Sources[] = [];
+	const lookup = () => lookupSources(titleId, title, new AbortController().signal, hosts => updates.push(hosts));
+	await assert.rejects(lookup(), /ended early/);
+	assert.deepEqual(updates.at(-1), first);
+	const other = { B: { error: 'timeout' } };
+	fetch.mock.mockImplementation(async () => new Response(`${line(first)}\n${line(other)}`, { headers: streaming }));
+	await lookup();
+	assert.deepEqual(updates.at(-1), { ...first, ...other });
+});
+
 test('aborting a lookup stops updates even for records in the same chunk', async t => {
 	t.mock.method(globalThis, 'fetch', async () => new Response(`${line(first)}\n${line({ B: {} })}\n`, { headers }));
 	const controller = new AbortController();
@@ -98,4 +111,40 @@ test('aborting a lookup stops updates even for records in the same chunk', async
 		controller.abort();
 	}), { name: 'AbortError' });
 	assert.deepEqual(updates, [first]);
+});
+
+test('malformed providers and unsafe URLs are isolated in both response formats', async t => {
+	const valid = { url: 'https://example.com/file', host: null, part: 2 };
+	const hosts = {
+		...first,
+		B: {
+			link: 'javascript:void(0)',
+			base: [null, valid, { ...valid, url: 'data:text/html,example' }, { ...valid, name: {} },
+				{ ...valid, url: 'https://user:pass@example.com/' }, { ...valid, part: -1 }],
+			dlc: 'invalid',
+		},
+		C: false,
+		D: { base: [], notes: null, error: null },
+	};
+	const body = JSON.stringify({ titleId, hosts });
+	const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(body));
+	for (const stream of [false, true]) {
+		if (stream) fetch.mock.mockImplementation(async () => new Response(`${body}\n`, { headers }));
+		const updates: Sources[] = [];
+		await lookupSources(titleId, title, new AbortController().signal, hosts => updates.push(hosts));
+		assert.deepEqual(updates, [{
+			...first,
+			B: { base: [valid], dlc: [], error: 'some links were invalid' },
+			C: { error: 'invalid source data' },
+			D: { base: [], notes: null, error: null },
+		}]);
+	}
+});
+
+test('empty responses and non-JSON proxy errors stay retryable', async t => {
+	const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ titleId, hosts: {} }));
+	const lookup = () => lookupSources(titleId, title, new AbortController().signal, () => assert.fail('unexpected update'));
+	await assert.rejects(lookup(), /empty source response/);
+	fetch.mock.mockImplementation(async () => new Response('<h1>Gateway unavailable</h1>', { status: 502 }));
+	await assert.rejects(lookup(), /502/);
 });

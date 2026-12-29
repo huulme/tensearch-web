@@ -36,25 +36,22 @@ export function Settings({ open, onClose }: SettingsProps) {
 		>
 			<fieldset>
 				<legend class="mb-2 text-sm font-medium text-ink">theme</legend>
-				<div class="grid grid-cols-3 gap-2" role="radiogroup">
+				<div class="grid grid-cols-3 gap-2">
 					{THEMES.map(({ value, label, Icon }) => {
 						const active = theme === value;
 						return (
-							<button
+							<label
 								key={value}
-								type="button"
-								role="radio"
-								aria-checked={active}
-								onClick={() => choose(value)}
-								class={`flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border-2 px-3 py-3 text-sm font-medium transition-colors ${
+								class={`flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border-2 px-3 py-3 text-sm font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-text ${
 									active
 										? 'border-accent bg-accent/15 text-ink'
 										: 'border-line text-muted hover:border-line-strong hover:text-ink'
 								}`}
 							>
+								<input type="radio" name="theme" class="sr-only" value={value} checked={active} onChange={() => choose(value)} />
 								<Icon class="size-5" />
 								{label}
-							</button>
+							</label>
 						);
 					})}
 				</div>

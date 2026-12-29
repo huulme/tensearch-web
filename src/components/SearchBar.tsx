@@ -15,7 +15,7 @@ let homeDraft: { value: string; start: number | null; end: number | null } | und
 
 function queryFromPath(path: string): string {
 	const match = path.match(/^\/search\/(.+)$/);
-	if (!match) return '';
+	if (!match?.[1]) return '';
 	try {
 		return decodeURIComponent(match[1]);
 	} catch {

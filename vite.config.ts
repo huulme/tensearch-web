@@ -5,6 +5,7 @@ import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { catalogPath, searchIndexPath, serializePageData } from './src/catalog';
+import { catalogPagePath } from './src/catalog-data';
 import { siteOrigin } from './src/seo';
 import { loadCatalog } from './scripts/catalog';
 
@@ -43,8 +44,8 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 					});
 				},
 				transformIndexHtml(_html, ctx) {
-					const path = new URL(ctx.originalUrl ?? ctx.path, siteOrigin).pathname.replace(/\/+$/, '');
-					const data = snapshot[`${path}/`];
+					const path = catalogPagePath(new URL(ctx.originalUrl ?? ctx.path, siteOrigin).pathname);
+					const data = path && snapshot[path];
 					if (data) return [{
 						tag: 'script',
 						attrs: { id: 'catalog-page-data', type: 'application/json' },

@@ -13,7 +13,7 @@ import {
 	SearchIcon,
 	WarningIcon,
 } from '../components/Icons';
-import { Status } from '../components/ui';
+import { buttonGhost, Status } from '../components/ui';
 import { groupBy, groupDownloads, lookupSources, type GameLink, type HostSource, type Sources } from '../sources';
 import { NotFound } from './_404';
 
@@ -26,8 +26,7 @@ const SUBSECTIONS = [
 type SubsectionKey = (typeof SUBSECTIONS)[number]['key'];
 
 function linksOf(source: HostSource | null | undefined, key: SubsectionKey): GameLink[] {
-	const links = source?.[key];
-	return Array.isArray(links) ? (links as GameLink[]) : [];
+	return source?.[key] ?? [];
 }
 
 function countLinks(source: HostSource | null | undefined): number {
@@ -68,24 +67,41 @@ function GameDetails({ game }: { game: CatalogGame }) {
 	const [hosts, setHosts] = useState<Sources>({});
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
+	const [attempt, setAttempt] = useState(0);
 
 	useEffect(() => {
+		setLoading(true);
+		setError(null);
 		const controller = new AbortController();
-		lookupSources(titleId, name, controller.signal, setHosts)
+		// Allow time for the API's 15-second deadline plus network overhead.
+		const timer = window.setTimeout(() => {
+			controller.abort();
+			setError('the request timed out');
+			setLoading(false);
+		}, 20_000);
+		lookupSources(titleId, name, controller.signal, results => {
+			// Keep completed providers visible while retrying an interrupted stream.
+			setHosts(previous => ({ ...previous, ...results }));
+		})
 			.catch((err: unknown) => {
 				if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'failed to load links');
 			})
 			.finally(() => {
+				window.clearTimeout(timer);
 				if (!controller.signal.aborted) setLoading(false);
 			});
-		return () => controller.abort();
-	}, [titleId, name]);
+		return () => {
+			window.clearTimeout(timer);
+			controller.abort();
+		};
+	}, [titleId, name, attempt]);
 
 	const hostEntries = Object.entries(hosts).filter(
 		(entry): entry is [string, HostSource] => entry[1] != null && typeof entry[1] === 'object',
 	);
 	const available = hostEntries.filter(([, source]) => countLinks(source) > 0);
 	const unavailable = hostEntries.filter(([, source]) => countLinks(source) === 0);
+	const failed = hostEntries.some(([, source]) => source.error);
 	const totalLinks = available.reduce((sum, [, source]) => sum + countLinks(source), 0);
 
 	return (
@@ -101,8 +117,11 @@ function GameDetails({ game }: { game: CatalogGame }) {
 				<div role="status" data-nosnippet="" class="mt-3 text-sm text-muted">Couldn’t load {available.length ? 'all ' : ''}sources: {error}</div>
 			) : available.length === 0 && (
 				<div role="status" data-nosnippet="" class="mt-3 text-sm text-muted">
-					{loading ? `Searching hosts for ${titleId}…` : 'None of our hosts have links for this title yet.'}
+					{loading ? `Searching hosts for ${titleId}…` : failed ? 'Some hosts could not be checked.' : 'None of our hosts have links for this title yet.'}
 				</div>
+			)}
+			{!loading && (error || failed) && (
+				<button type="button" class={`${buttonGhost} mt-2`} onClick={() => setAttempt(n => n + 1)}>retry sources</button>
 			)}
 			{available.length > 0 && (
 				<>

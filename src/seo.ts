@@ -61,7 +61,7 @@ export function pageMetadata(pathname: string, searchQuery?: string, data?: Cata
 	}
 
 	const gameMatch = /^\/game\/([a-f0-9]{16})$/i.exec(path);
-	const titleId = gameMatch?.[1].toUpperCase();
+	const titleId = gameMatch?.[1]?.toUpperCase();
 	const game = data?.game;
 	if (game && game.titleId === titleId) {
 		const canonicalPath = gamePath(game.titleId);

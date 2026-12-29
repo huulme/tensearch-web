@@ -39,6 +39,10 @@ function usePage(initialData?: CatalogPageData) {
 		}
 
 		const controller = new AbortController();
+		const timer = window.setTimeout(() => {
+			controller.abort();
+			show(undefined, true);
+		}, 20_000);
 		fetchCatalogPage(url, controller.signal)
 			.then(data => {
 				if (controller.signal.aborted) return;
@@ -47,8 +51,12 @@ function usePage(initialData?: CatalogPageData) {
 			})
 			.catch(() => {
 				if (!controller.signal.aborted) show(undefined, true);
-			});
-		return () => controller.abort();
+			})
+			.finally(() => window.clearTimeout(timer));
+		return () => {
+			window.clearTimeout(timer);
+			controller.abort();
+		};
 	}, [destination, loading, cache]);
 
 	return { page, loading, retry: () => setRetrying(true) };

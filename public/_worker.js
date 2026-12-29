@@ -35,7 +35,7 @@ export default {
 			return noindexLookup();
 		}
 
-		if (game) {
+		if (game?.[1]) {
 			const canonicalPath = `/game/${game[1].toUpperCase()}/`;
 			if (path !== canonicalPath) {
 				url.pathname = canonicalPath;

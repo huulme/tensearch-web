@@ -24,6 +24,9 @@
 		"preact-render-to-string": "^6.7.0",
 		"tailwindcss": "^4.3.3",
 		"typescript": "^7.0.2",
-		"vite": "^7.0.4"
+		"vite": "^7.3.8"
+	},
+	"overrides": {
+		"node-html-parser": "9.0.25"
 	}
 }

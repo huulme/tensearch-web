@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildCatalog } from '../scripts/catalog.ts';
-import { catalogIcon, catalogPath, gamePath, iconOrigin, searchGames, serializePageData } from '../src/catalog.ts';
+import { catalogIcon, catalogPath, gamePath, iconOrigin, parseSearchIndex, searchGames, serializePageData } from '../src/catalog.ts';
 
 const id = (n: number) => `0100ABC${n.toString(16).toUpperCase().padStart(6, '0')}000`;
 
 function directoryOf(pages: ReturnType<typeof buildCatalog>['pages']) {
-	const directory = pages[catalogPath].directory;
+	const directory = pages[catalogPath]?.directory;
 	assert.ok(Array.isArray(directory));
 	return directory;
 }
@@ -34,6 +34,7 @@ test('one base-game record feeds the HTML, directory and search index', () => {
 		{ letter: 'E', links: [{ titleId: id(1), label: 'Écho™ Quest' }] },
 	]);
 	const page = pages[gamePath(id(1))];
+	assert.ok(page && index[0] && index[1]);
 	assert.equal(page.game?.name, 'Écho™ Quest');
 	assert.equal(page.game?.released, '2017-10-27');
 	assert.equal(page.game?.bannerUrl, 'https://example.com/banner.jpg');
@@ -73,6 +74,7 @@ test('the directory groups nonletters, orders titles naturally and distinguishes
 	});
 	const groups = directoryOf(pages);
 	assert.deepEqual(groups.map(group => group.letter), ['G', 'other']);
+	assert.ok(groups[0] && groups[1]);
 	assert.deepEqual(groups[0].links.map(link => link.label), [`Game 2 · ${id(5)}`, `Game 2 · ${id(6)}`, 'game 10']);
 	assert.deepEqual(groups[1].links.map(link => link.titleId).sort(), [id(1), id(2), id(3)]);
 });
@@ -83,7 +85,7 @@ test('one directory links every eligible game exactly once, including titles bey
 	const { pages, index } = buildCatalog(dump);
 	assert.equal(index.length, count);
 	assert.equal(Object.keys(pages).length, count + 1);
-	assert.equal(pages[gamePath(id(count - 1))].game?.name, `Game ${count - 1}`);
+	assert.equal(pages[gamePath(id(count - 1))]?.game?.name, `Game ${count - 1}`);
 	const listed = directoryOf(pages).flatMap(group => group.links.map(game => game.titleId));
 	assert.deepEqual(listed, index.map(game => game.titleId));
 });
@@ -95,13 +97,27 @@ test('game pages prefer a descriptive excerpt, falling back to usable introducti
 		fallback: { id: id(2), name: 'Story', intro: 'A short story…', description: 'Placeholder' },
 		sparse: { id: id(3), name: 'Racer', description: 'Racer' },
 	});
-	assert.equal(pages[gamePath(id(1))].game?.summary, sentence);
-	assert.equal(pages[gamePath(id(2))].game?.summary, 'A short story…');
-	assert.equal(pages[gamePath(id(3))].game?.summary, undefined);
+	assert.equal(pages[gamePath(id(1))]?.game?.summary, sentence);
+	assert.equal(pages[gamePath(id(2))]?.game?.summary, 'A short story…');
+	assert.equal(pages[gamePath(id(3))]?.game?.summary, undefined);
 	assert.equal(index.length, 3);
 });
 
 test('an invalid or empty dump fails the build', () => {
 	assert.throws(() => buildCatalog([]), /Expected a TitleDB object/);
 	assert.throws(() => buildCatalog({}), /no usable games/);
+});
+
+test('search validates rows before caching and keeps separate indexes independent', () => {
+	const game = { titleId: id(1), name: 'Écho™ Quest' };
+	for (const data of [null, [], [null], [game, {}], [{ ...game, name: 2 }], [{ ...game, icon: {} }], [{ ...game, released: 2026 }]]) {
+		assert.throws(() => parseSearchIndex(data), /invalid search index/);
+	}
+	const games = parseSearchIndex([game]);
+	const other = parseSearchIndex([{ ...game, name: 'Island' }]);
+	assert.deepEqual(searchGames(games, 'ÉCHO'), [game]);
+	assert.deepEqual(searchGames(games, 'echo quest'), [game]);
+	assert.deepEqual(searchGames(other, 'echo'), []);
+	assert.deepEqual(searchGames(games, '™'), []);
+	assert.deepEqual(searchGames(games, id(1).toLowerCase()), [game]);
 });

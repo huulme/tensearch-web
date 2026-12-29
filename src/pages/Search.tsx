@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import { useRoute } from 'preact-iso';
-import { catalogIcon, gamePath, proxiedImage, searchGames, searchIndexPath, type SearchGame } from '../catalog';
+import { catalogIcon, gamePath, parseSearchIndex, proxiedImage, searchGames, searchIndexPath, type SearchGame } from '../catalog';
 import { SearchIcon, WarningIcon } from '../components/Icons';
 import { Status, buttonGhost } from '../components/ui';
 
@@ -10,12 +10,10 @@ let index: Promise<SearchGame[]> | undefined;
 let cachedGames: SearchGame[] | null = null;
 
 function loadIndex() {
-	index ??= fetch(searchIndexPath)
+	index ??= fetch(searchIndexPath, { signal: AbortSignal.timeout?.(30_000) })
 		.then(async res => {
 			if (!res.ok) throw new Error(`request failed (${res.status})`);
-			const games = await res.json();
-			if (!Array.isArray(games)) throw new Error('invalid search index');
-			cachedGames = games as SearchGame[];
+			cachedGames = parseSearchIndex(await res.json());
 			return cachedGames;
 		})
 		.catch(error => {
@@ -44,6 +42,7 @@ function Results({ q }: { q: string }) {
 	const items = useMemo(() => games && searchGames(games, q), [games, q]);
 	const [limit, setLimit] = useState(pageSize);
 	const [error, setError] = useState<string | null>(null);
+	const [attempt, setAttempt] = useState(0);
 
 	useLayoutEffect(() => setLimit(history.state?.searchLimit ?? pageSize), [q]);
 
@@ -68,12 +67,13 @@ function Results({ q }: { q: string }) {
 		return () => {
 			cancelled = true;
 		};
-	}, [games, q]);
+	}, [games, q, attempt]);
 
 	if (error) {
 		return (
 			<Status icon={<WarningIcon class="size-7" />} title="search failed">
-				{error}. please try again in a moment.
+				<p role="status">{error}</p>
+				<button type="button" class={`${buttonGhost} mt-3`} onClick={() => setAttempt(n => n + 1)}>try again</button>
 			</Status>
 		);
 	}
