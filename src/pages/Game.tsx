@@ -160,7 +160,7 @@ function GameHero({ game }: { game: CatalogGame }) {
 	const { name, titleId, bannerUrl, publisher, released, summary, categories } = game;
 	const iconUrl = catalogIcon(game);
 	return (
-		<div class="overflow-hidden rounded-3xl border border-line bg-surface">
+		<div class="overflow-hidden rounded-3xl border border-line bg-surface motion-safe:animate-rise">
 			<div class="relative h-40 bg-linear-to-br from-accent/20 to-surface-hover sm:h-64">
 				{bannerUrl && (
 					<img src={proxiedImage(bannerUrl, 1280)} alt="" fetchpriority="high" class="size-full object-cover" />
@@ -237,7 +237,7 @@ function HostCard({ name, source }: { name: string; source: HostSource }) {
 	const total = countLinks(source);
 
 	return (
-		<article class="overflow-hidden rounded-2xl border border-line bg-surface">
+		<article class="overflow-hidden rounded-2xl border border-line bg-surface motion-safe:animate-rise">
 			<header class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-5 py-4">
 				<h3 class="text-lg font-bold text-ink">{name}</h3>
 				<span class="rounded-md bg-surface-hover px-2 py-0.5 text-xs font-medium text-muted">

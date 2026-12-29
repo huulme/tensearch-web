@@ -13,7 +13,7 @@ type StatusProps = {
 
 export function Status({ icon, title, children }: StatusProps) {
 	return (
-		<div class="flex flex-col items-center py-20 text-center">
+		<div class="flex flex-col items-center py-20 text-center motion-safe:animate-fade-in">
 			<span class="grid size-14 place-items-center rounded-2xl border border-line bg-surface text-accent-text">{icon}</span>
 			<h1 class="mt-5 text-xl font-semibold text-ink">{title}</h1>
 			{children && <div class="mt-2 max-w-sm text-muted">{children}</div>}

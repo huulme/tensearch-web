@@ -12,7 +12,7 @@ const POPULAR = [
 
 export function Home() {
 	return (
-		<section class="relative flex flex-col items-center pt-20 pb-10 text-center sm:pt-28">
+		<section class="relative flex flex-col items-center pt-20 pb-10 text-center motion-safe:animate-rise sm:pt-28">
 			<h1 class="-my-1.5 rounded-2xl bg-wordmark-bg px-4 py-1.5 text-5xl font-extrabold tracking-tight text-wordmark sm:text-6xl">
 				tensearch
 			</h1>
@@ -39,7 +39,7 @@ export function Home() {
 				href="https://discord.com/invite/9xKzzdabKC"
 				target="_blank"
 				rel="noreferrer"
-				class="mt-12 flex max-w-md items-center gap-4 rounded-2xl border border-line bg-surface p-4 text-left hover:border-line-strong"
+				class="mt-12 flex max-w-md items-center gap-4 rounded-2xl border border-line bg-surface p-4 text-left transition-colors hover:border-line-strong"
 			>
 				<span class="grid size-11 shrink-0 place-items-center rounded-xl bg-accent/20 text-accent-text">
 					<DiscordIcon class="size-6" />

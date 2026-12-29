@@ -41,14 +41,25 @@
 }
 
 @theme {
-	--default-transition-duration: 60ms;
+	--default-transition-duration: 120ms;
 	--default-transition-timing-function: ease-out;
-	--animate-fade-in: fade-in var(--default-transition-duration) ease-out;
-	--animate-result-in: fade-in 140ms ease-out;
+	--animate-fade-in: fade-in 140ms ease-out;
+	--animate-rise: rise 220ms ease-out backwards;
+	--animate-dialog-in: dialog-in 180ms ease-out;
 
 	@keyframes fade-in {
 		from { opacity: 0; }
 		to { opacity: 1; }
+	}
+
+	@keyframes rise {
+		from { opacity: 0; transform: translateY(6px); }
+		to { opacity: 1; transform: none; }
+	}
+
+	@keyframes dialog-in {
+		from { transform: translateY(10px); }
+		to { transform: none; }
 	}
 }
 

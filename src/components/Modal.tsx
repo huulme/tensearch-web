@@ -45,7 +45,7 @@ export function Modal({ open, onClose, dismissOnBackdropOrEscape = true, title, 
 				aria-modal="true"
 				aria-label={title}
 				tabIndex={-1}
-				class="w-full max-w-md rounded-2xl border border-line bg-surface outline-none"
+				class="w-full max-w-md rounded-2xl border border-line bg-surface outline-none motion-safe:animate-dialog-in"
 				onClick={(e) => e.stopPropagation()}
 			>
 				<div class="flex items-center justify-between gap-4 border-b border-line px-5 py-4">

@@ -103,8 +103,8 @@ function Results({ q }: { q: string }) {
 				</Status>
 			) : (
 				<Grid>
-					{items.slice(0, limit).map(item => (
-						<Listing key={item.titleId} item={item} />
+					{items.slice(0, limit).map((item, i) => (
+						<Listing key={item.titleId} item={item} position={i % pageSize} />
 					))}
 				</Grid>
 			)}
@@ -123,13 +123,16 @@ function Grid({ children }: { children: ComponentChildren }) {
 	return <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">{children}</div>;
 }
 
-function Listing({ item }: { item: SearchGame }) {
+function Listing({ item, position }: { item: SearchGame; position: number }) {
 	const icon = catalogIcon(item);
 	const year = item.released?.slice(0, 4);
+	// Stagger the first cards of each batch, capping the wait at 120ms.
+	const delay = Math.min(position, 8) * 15;
 	return (
 		<a
 			href={gamePath(item.titleId)}
-			class="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition motion-safe:animate-result-in motion-safe:hover:-translate-y-0.5 hover:border-line-strong hover:bg-surface-hover"
+			style={{ animationDelay: `${delay}ms` }}
+			class="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition motion-safe:animate-rise motion-safe:hover:-translate-y-0.5 hover:border-line-strong hover:bg-surface-hover"
 		>
 			<div class="aspect-square overflow-hidden bg-surface-hover">
 				{icon ? (

@@ -35,7 +35,7 @@ Guidance and instructions for AI agents and automated contributors working on **
 * `bun run check`: Check TypeScript types.
 * `bun run lint`: Run Oxlint.
 
-Always run `bun run check` and `bun run build` after making changes to ensure TypeScript compilation and Vite bundling succeed without errors.
+Run `bun run check`, `bun run lint` and `bun test` after making changes. Verify UI changes on the dev server with Browse MCP. Do not use a production build for testing.
 
 The web build and dev server read `US.en.json` directly from `blawar/titledb`. Set `TITLEDB_RAW_BASE` to override the download directory, `TITLEDB_FILE` to use a local dump, or `CATALOG_OFFLINE=1` to read `.catalog/US.en.json`. Preview serves the existing build without downloading data. `VITE_API_ORIGIN=http://127.0.0.1:8787` points source lookups at a local Worker.
 
