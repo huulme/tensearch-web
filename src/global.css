@@ -16,7 +16,6 @@
      accent-text    accent used for text and links
      on-accent      text on top of an accent background
      wordmark       tensearch lettering
-     wordmark-bg    contrast behind the white lettering in light mode
      overlay        modal backdrop
 */
 
@@ -35,8 +34,7 @@
 	--color-accent-hover: light-dark(#ab215f, #ffc1df);
 	--color-accent-text: light-dark(#b92769, #ffafd5);
 	--color-on-accent: light-dark(#ffffff, #381528);
-	--color-wordmark: #ffffff;
-	--color-wordmark-bg: light-dark(var(--color-accent), transparent);
+	--color-wordmark: light-dark(var(--color-ink), #ffffff);
 	--color-overlay: light-dark(#25192e66, #09080eb3);
 }
 
