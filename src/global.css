@@ -44,6 +44,12 @@
 	--animate-fade-in: fade-in 140ms ease-out;
 	--animate-rise: rise 220ms ease-out backwards;
 	--animate-dialog-in: dialog-in 180ms ease-out;
+	--animate-checking: checking 1s ease-in-out infinite alternate;
+
+	@keyframes checking {
+		from { transform: translateX(0); }
+		to { transform: translateX(233%); }
+	}
 
 	@keyframes fade-in {
 		from { opacity: 0; }

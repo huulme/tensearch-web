@@ -6,7 +6,7 @@ import { Settings } from './Settings';
 import { CogIcon, DiscordIcon, HeartIcon, Logo } from './Icons';
 
 const iconButton =
-	'grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl text-muted transition-colors hover:bg-surface-hover hover:text-ink';
+	'grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-muted transition-colors hover:bg-surface-hover hover:text-ink';
 
 const DONATION_PROMPT_KEY = 'tensearch:donation-prompt';
 const DONATION_MODE_KEY = 'tensearch:donation-mode';
@@ -76,20 +76,34 @@ export function Header() {
 
 	return (
 		<>
-			<header class="sticky top-0 z-40 border-b border-line bg-canvas/80 backdrop-blur-md">
-				<nav class="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
-					<a href="/" class="flex shrink-0 items-center gap-2.5 rounded-xl" aria-label="tensearch home">
+			<header class={isHome
+				? 'relative before:absolute before:inset-x-0 before:top-16 before:border-b before:border-line'
+				: 'sticky -top-16 z-40 border-b border-line bg-canvas/95 backdrop-blur-md sm:top-0'}>
+				<div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 px-4">
+					<a href="/" class="flex h-16 shrink-0 items-center gap-2.5 rounded-xl" aria-label="tensearch home">
 						<Logo class="size-9" />
 						<span class={`text-lg font-bold tracking-tight text-wordmark ${isHome ? '' : 'hidden md:inline'}`}>
 							tensearch
 						</span>
 					</a>
 	
-					<div class="flex min-w-0 flex-1 justify-center">
-						{!isHome && <SearchBar class="w-full max-w-xl" />}
+					{/* Keep one real input mounted across routes, including while the phone keyboard is open. */}
+					<div class={`order-last flex w-full min-w-0 flex-col items-center ${
+						isHome ? 'pt-14 text-center sm:pt-28' : 'py-2 sm:order-none sm:flex-1 sm:py-0'
+					}`}>
+						{isHome && (
+							<div class="motion-safe:animate-rise">
+								<h1 class="text-5xl font-extrabold tracking-tight text-wordmark sm:text-6xl">tensearch</h1>
+								<p class="mt-4 max-w-xl text-balance text-muted sm:text-lg">
+									Find Nintendo Switch games by name or title ID and check available base game, update, and DLC sources.
+								</p>
+							</div>
+						)}
+						<SearchBar size={isHome ? 'lg' : 'sm'} autoFocus={isHome}
+							class={`w-full ${isHome ? 'mt-8 max-w-2xl sm:mt-10' : 'max-w-xl'}`} />
 					</div>
 	
-					<div class="flex shrink-0 items-center gap-0.5">
+					<nav class="flex shrink-0 items-center gap-0.5" aria-label="Community and settings">
 						<a
 							href="https://discord.com/invite/9xKzzdabKC"
 							target="_blank"
@@ -120,8 +134,8 @@ export function Header() {
 						>
 							<CogIcon class="size-5" />
 						</button>
-					</div>
-				</nav>
+					</nav>
+				</div>
 			</header>
 			{/* rendered outside <header>: its backdrop-filter would otherwise trap position:fixed children */}
 			<Donate mode={donationMode} onClose={closeDonation} />

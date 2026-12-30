@@ -43,10 +43,6 @@ export function serializePageData(data: CatalogPageData) {
 	return JSON.stringify(data).replace(/</g, '\\u003c');
 }
 
-function searchText(value: string) {
-	return value.replace(/[™®©]/g, '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
-}
-
 export function isSearchGame(value: unknown): value is SearchGame {
 	if (!value || typeof value !== 'object') return false;
 	const game = value as Partial<SearchGame>;
@@ -62,21 +58,4 @@ export function parseSearchIndex(value: unknown): SearchGame[] {
 	return value;
 }
 
-// A downloaded index stays immutable for the tab's lifetime. Keep derived text
-// out of the JSON payload and normalize each title only on the first search.
-const normalizedNames = new WeakMap<readonly SearchGame[], string[]>();
-
-export function searchGames(games: readonly SearchGame[], query: string) {
-	const needle = searchText(query);
-	if (!needle) return [];
-	if (/^[a-f0-9]{16}$/.test(needle)) {
-		const id = needle.toUpperCase();
-		return games.filter(game => game.titleId === id);
-	}
-	let names = normalizedNames.get(games);
-	if (!names) {
-		names = games.map(game => searchText(game.name));
-		normalizedNames.set(games, names);
-	}
-	return games.filter((_, i) => names[i]?.includes(needle));
-}
+export { searchGames } from './search.ts';

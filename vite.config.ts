@@ -1,6 +1,7 @@
 import { defineConfig, normalizePath, type UserConfig } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 import preact from '@preact/preset-vite';
+import { createHash } from 'node:crypto';
 import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +21,11 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 	if (catalog) console.log(`TitleDB: ${catalog.index.length} games.`);
 
 	return {
+		define: {
+			'import.meta.env.VITE_INDEX_VERSION': JSON.stringify(
+				createHash('sha256').update(searchIndex ?? '').digest('hex').slice(0, 16),
+			),
+		},
 		logLevel: command === 'build' ? 'warn' : 'info',
 		build: { reportCompressedSize: false },
 		plugins: [

@@ -98,10 +98,52 @@ export function groupDownloads(links: GameLink[]) {
 	});
 }
 
-export async function lookupSources(titleId: string, title: string, signal: AbortSignal, onUpdate: (hosts: Sources) => void) {
+const versionOrder = new Intl.Collator('en', { numeric: true });
+
+// Providers can mix build numbers (v65536) and release versions (v1.2.0).
+// Only collapse older entries within the same numbering system.
+export function updateVersions(links: GameLink[]) {
+	const versions = groupBy(links, link => link.version?.trim().replace(/^v?(?=\d)/i, 'v') || '');
+	const current: typeof versions = [];
+	const older: typeof versions = [];
+	const seen = new Set<string>();
+	versions.sort((a, b) => versionOrder.compare(b.key, a.key));
+	for (const version of versions) {
+		const kind = /^v\d+$/.test(version.key) ? 'build' : /^v\d+(?:\.\d+)+$/.test(version.key) ? 'release' : '';
+		if (kind && seen.has(kind)) older.push(version);
+		else current.push(version);
+		seen.add(kind);
+	}
+	return { current, older };
+}
+
+// Reuse public results only within this tab, never in the persistent catalog
+// cache. notUltraNX may use a private session and must be looked up afresh.
+const recent = new Map<string, { expires: number; hosts: Sources }>();
+
+export function rememberSources(titleId: string, hosts: Sources) {
+	const usable = Object.entries(hosts).filter(([name, source]) =>
+		name !== 'notUltraNX' && source && !source.error && (source.base?.length || source.update?.length || source.dlc?.length)
+	);
+	recent.delete(titleId);
+	if (!usable.length) return;
+	if (recent.size >= 10) recent.delete(recent.keys().next().value!);
+	recent.set(titleId, { expires: Date.now() + 5 * 60_000, hosts: Object.fromEntries(usable) });
+}
+
+export function recentSources(titleId: string): Sources {
+	const saved = recent.get(titleId);
+	if (saved && saved.expires > Date.now()) return saved.hosts;
+	recent.delete(titleId);
+	return {};
+}
+
+export async function lookupSources(titleId: string, title: string, signal: AbortSignal, onUpdate: (hosts: Sources, total?: number) => void) {
 	const params = new URLSearchParams({ titleId, title });
 	const accept = typeof TextDecoderStream === 'undefined' ? 'application/json' : streamType;
 	const response = await fetch(`${apiOrigin}/search?${params}`, { signal, headers: { Accept: accept } });
+	const count = Number(response.headers.get('X-Provider-Count'));
+	const expected = Number.isSafeInteger(count) && count > 0 ? count : undefined;
 	let hosts: Sources | undefined;
 
 	function receive(body: unknown) {
@@ -115,7 +157,7 @@ export async function lookupSources(titleId: string, title: string, signal: Abor
 		const entries = Object.entries(body.hosts);
 		if (entries.length === 0) throw new Error('empty source response');
 		hosts = { ...hosts, ...Object.fromEntries(entries.map(([key, value]) => [key, parseSource(value)])) };
-		onUpdate(hosts);
+		onUpdate(hosts, expected);
 	}
 
 	// The combined response and validation errors use a single JSON document.
@@ -139,8 +181,7 @@ export async function lookupSources(titleId: string, title: string, signal: Abor
 	if (!hosts) throw new Error('empty source response');
 	// A proxy can close a stream on a complete line. Keep the partial results
 	// visible and offer a retry if any advertised provider is missing.
-	const expected = Number(response.headers.get('X-Provider-Count'));
-	if (Number.isSafeInteger(expected) && expected > Object.keys(hosts).length) {
+	if (expected && expected > Object.keys(hosts).length) {
 		throw new Error('the source stream ended early');
 	}
 }

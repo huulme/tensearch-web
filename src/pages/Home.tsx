@@ -1,4 +1,3 @@
-import { SearchBar } from '../components/SearchBar';
 import { DiscordIcon } from '../components/Icons';
 
 const POPULAR = [
@@ -12,23 +11,14 @@ const POPULAR = [
 
 export function Home() {
 	return (
-		<section class="relative flex flex-col items-center pt-20 pb-10 text-center motion-safe:animate-rise sm:pt-28">
-			<h1 class="text-5xl font-extrabold tracking-tight text-wordmark sm:text-6xl">
-				tensearch
-			</h1>
-			<p class="mt-4 max-w-xl text-balance text-muted sm:text-lg">
-				Find Nintendo Switch games by name or title ID and check available base game, update, and DLC sources.
-			</p>
-
-			<SearchBar size="lg" autoFocus class="mt-10 w-full max-w-2xl" />
-
+		<section class="relative flex flex-col items-center pb-10 text-center motion-safe:animate-rise">
 			<div class="mt-6 flex flex-wrap items-center justify-center gap-2">
 				<span class="mr-1 text-sm text-muted">popular:</span>
 				{POPULAR.map((item) => (
 					<a
 						key={item.q}
 						href={`/search/${encodeURIComponent(item.q)}`}
-						class="rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-medium text-ink transition motion-safe:hover:-translate-y-px hover:border-line-strong hover:bg-surface-hover"
+						class="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-medium text-ink transition motion-safe:hover:-translate-y-px hover:border-line-strong hover:bg-surface-hover sm:min-h-9"
 					>
 						{item.label}
 					</a>

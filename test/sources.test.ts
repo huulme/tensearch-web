@@ -1,12 +1,35 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { groupDownloads, lookupSources, type Sources } from '../src/sources.ts';
+import { groupDownloads, lookupSources, recentSources, rememberSources, updateVersions, type Sources } from '../src/sources.ts';
 
 const titleId = '0100ABC000001000';
 const title = 'Écho & Quest';
 const headers = { 'Content-Type': 'application/x-ndjson; charset=utf-8' };
 const first = { A: { base: [{ host: 'Écho', url: 'https://example.com/base' }] } };
 const line = (hosts: Sources) => JSON.stringify({ titleId, hosts });
+
+test('older versions compare numerically within their format, retaining all unclassified updates', () => {
+	const versions = updateVersions(['v1.9.0', '1.10.0', 'v1.10.0', 'v65536', 'v131072', 'beta', null]
+		.map((version, i) => ({ url: `https://example.com/file/${i}`, host: 'Files', version })));
+	assert.deepEqual(versions.older.map(group => group.key), ['v65536', 'v1.9.0']);
+	assert.deepEqual(versions.current.map(group => group.key).sort(), ['', 'beta', 'v1.10.0', 'v131072']);
+	assert.equal(versions.current.find(group => group.key === 'v1.10.0')?.items.length, 2);
+});
+
+test('recent source results are short-lived, bounded and exclude private, empty and failed providers', t => {
+	let now = 1_000;
+	t.mock.method(Date, 'now', () => now);
+	rememberSources(titleId, { ...first, notUltraNX: first.A, empty: {}, failed: { ...first.A, error: 'timeout' } });
+	assert.deepEqual(recentSources(titleId), first);
+	assert.deepEqual(recentSources('other'), {});
+	now += 5 * 60_000;
+	assert.deepEqual(recentSources(titleId), {});
+	for (let i = 0; i <= 10; i++) rememberSources(`${i}`, first);
+	assert.deepEqual(recentSources('0'), {});
+	assert.deepEqual(recentSources('10'), first);
+	rememberSources('10', {});
+	assert.deepEqual(recentSources('10'), {});
+});
 
 test('Sakura DLC revisions share a row by ID even when their names differ', () => {
 	const host = 'Sakura Shop';
@@ -93,13 +116,18 @@ test('a stream ending on a valid line must still deliver every advertised provid
 	const streaming = { ...headers, 'X-Provider-Count': '2' };
 	const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(`${line(first)}\n${line(first)}\n`, { headers: streaming }));
 	const updates: Sources[] = [];
-	const lookup = () => lookupSources(titleId, title, new AbortController().signal, hosts => updates.push(hosts));
+	const progress: string[] = [];
+	const lookup = () => lookupSources(titleId, title, new AbortController().signal, (hosts, total) => {
+		updates.push(hosts);
+		progress.push(`${Object.keys(hosts).length}/${total}`);
+	});
 	await assert.rejects(lookup(), /ended early/);
 	assert.deepEqual(updates.at(-1), first);
 	const other = { B: { error: 'timeout' } };
 	fetch.mock.mockImplementation(async () => new Response(`${line(first)}\n${line(other)}`, { headers: streaming }));
 	await lookup();
 	assert.deepEqual(updates.at(-1), { ...first, ...other });
+	assert.deepEqual(progress, ['1/2', '1/2', '1/2', '2/2']);
 });
 
 test('aborting a lookup stops updates even for records in the same chunk', async t => {

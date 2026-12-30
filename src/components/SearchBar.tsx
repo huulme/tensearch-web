@@ -10,9 +10,6 @@ type SearchBarProps = {
 	class?: string;
 };
 
-// The home input is replaced by the header input on the first live search.
-let homeDraft: { value: string; start: number | null; end: number | null } | undefined;
-
 function queryFromPath(path: string): string {
 	const match = path.match(/^\/search\/(.+)$/);
 	if (!match?.[1]) return '';
@@ -28,8 +25,9 @@ export function SearchBar({ size = 'sm', autoFocus = false, class: className = '
 	const large = size === 'lg';
 	const isSearch = path === '/search' || path.startsWith('/search/');
 	const routeQuery = path === '/search' ? query.q ?? '' : queryFromPath(path);
-	const [value, setValue] = useState(homeDraft?.value ?? routeQuery);
+	const [value, setValue] = useState(routeQuery);
 	const inputRef = useRef<HTMLInputElement>(null);
+	const homePosition = useRef<DOMRect>();
 	const timer = useRef<number>();
 
 	function cancelSearch() {
@@ -43,17 +41,26 @@ export function SearchBar({ size = 'sm', autoFocus = false, class: className = '
 	}, [url, routeQuery]);
 
 	useLayoutEffect(() => {
-		if (autoFocus || homeDraft) inputRef.current?.focus();
-		if (homeDraft) {
-			inputRef.current?.setSelectionRange(homeDraft.start, homeDraft.end);
-			homeDraft = undefined;
+		const input = inputRef.current;
+		if (autoFocus && matchMedia('(pointer: fine)').matches) input?.focus({ preventScroll: true });
+		const before = homePosition.current;
+		homePosition.current = undefined;
+		if (before && input?.form && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+			const after = input.form.getBoundingClientRect();
+			input.form.animate?.([
+				{ transform: `translateY(${before.top - after.top}px)` },
+				{ transform: 'translateY(0)' },
+			], { duration: 180, easing: 'ease-out' });
 		}
 	}, [autoFocus]);
 
 	function search(q: string, live: boolean) {
 		if (/^[a-f0-9]{16}$/i.test(q)) {
 			const target = gamePath(q);
-			if (location.pathname !== target) route(target);
+			if (location.pathname !== target) {
+				inputRef.current?.blur();
+				route(target);
+			}
 			return;
 		}
 		if (q === routeQuery) return;
@@ -66,13 +73,15 @@ export function SearchBar({ size = 'sm', autoFocus = false, class: className = '
 	}
 
 	function searchByName(q: string, live: boolean) {
-		const input = inputRef.current;
-		if (live && large && input && input === document.activeElement) {
-			homeDraft = { value: input.value, start: input.selectionStart, end: input.selectionEnd };
-		}
+		if (large) homePosition.current = inputRef.current?.form?.getBoundingClientRect();
 		// Browsers resolve these two names as relative path segments.
-		const target = q === '.' || q === '..' ? `/search?q=${q}` : `/search/${encodeURIComponent(q)}`;
-		route(target, live && isSearch);
+		const params = new URLSearchParams();
+		if (isSearch && query.publisher) params.set('publisher', query.publisher);
+		if (isSearch && query.year) params.set('year', query.year);
+		const dot = q === '.' || q === '..';
+		if (dot) params.set('q', q);
+		const target = dot ? '/search' : `/search/${encodeURIComponent(q)}`;
+		route(params.size ? `${target}?${params}` : target, live && isSearch);
 		if (live && isSearch) window.scrollTo(0, 0);
 	}
 
@@ -112,7 +121,7 @@ export function SearchBar({ size = 'sm', autoFocus = false, class: className = '
 			action="/search"
 			onSubmit={handleSubmit}
 			class={`group relative flex items-center rounded-2xl border-2 border-line bg-surface transition-colors focus-within:border-accent hover:border-line-strong focus-within:hover:border-accent ${
-				large ? 'h-14' : 'h-10'
+				large ? 'h-14' : 'h-12 sm:h-11'
 			} ${className}`}
 		>
 			<SearchIcon
@@ -131,9 +140,10 @@ export function SearchBar({ size = 'sm', autoFocus = false, class: className = '
 				placeholder={large ? 'search by game name or title id…' : 'search games…'}
 				aria-label="search games"
 				autoComplete="off"
+				enterKeyHint="search"
 				spellcheck={false}
 				class={`h-full min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden ${
-					large ? 'px-3 text-lg' : 'px-2.5 text-sm'
+					large ? 'px-3 text-lg' : 'px-2.5 text-base sm:text-sm'
 				}`}
 			/>
 			{value && (
@@ -144,7 +154,7 @@ export function SearchBar({ size = 'sm', autoFocus = false, class: className = '
 						handleInput('');
 						inputRef.current?.focus();
 					}}
-					class="mr-1 grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted transition-colors hover:bg-surface-hover hover:text-ink"
+					class="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-muted transition-colors hover:bg-surface-hover hover:text-ink"
 				>
 					<CloseIcon class="size-4" />
 				</button>
@@ -152,7 +162,7 @@ export function SearchBar({ size = 'sm', autoFocus = false, class: className = '
 			{large && (
 				<button
 					type="submit"
-					class="mr-1.5 hidden h-10 shrink-0 cursor-pointer rounded-xl bg-accent px-5 font-semibold text-on-accent transition-colors hover:bg-accent-hover sm:block"
+					class="mr-1.5 hidden h-11 shrink-0 cursor-pointer rounded-xl bg-accent px-5 font-semibold text-on-accent transition-colors hover:bg-accent-hover sm:block"
 				>
 					search
 				</button>

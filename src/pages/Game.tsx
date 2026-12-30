@@ -3,53 +3,14 @@ import { useLocation, useRoute } from 'preact-iso';
 import { catalogIcon, proxiedImage, type CatalogGame } from '../catalog';
 import { CatalogData } from '../catalog-data';
 import { Breadcrumbs } from '../components/Breadcrumbs';
-import {
-	ArrowLeftIcon,
-	CheckIcon,
-	CopyIcon,
-	DownloadIcon,
-	ExternalIcon,
-	InfoIcon,
-	SearchIcon,
-	WarningIcon,
-} from '../components/Icons';
-import { buttonGhost, Status } from '../components/ui';
-import { groupBy, groupDownloads, lookupSources, type GameLink, type HostSource, type Sources } from '../sources';
+import { GameSources } from '../components/GameSources';
+import { ArrowLeftIcon, CheckIcon, ChevronIcon, CopyIcon, SearchIcon } from '../components/Icons';
+import { Status } from '../components/ui';
 import { NotFound } from './_404';
-
-const SUBSECTIONS = [
-	{ key: 'base', label: 'base game' },
-	{ key: 'update', label: 'update' },
-	{ key: 'dlc', label: 'dlc' },
-] as const;
-
-type SubsectionKey = (typeof SUBSECTIONS)[number]['key'];
-
-function linksOf(source: HostSource | null | undefined, key: SubsectionKey): GameLink[] {
-	return source?.[key] ?? [];
-}
-
-function countLinks(source: HostSource | null | undefined): number {
-	if (!source) return 0;
-	return linksOf(source, 'base').length + linksOf(source, 'update').length + linksOf(source, 'dlc').length;
-}
-
-function textOf(value: unknown): string | null {
-	if (typeof value !== 'string') return null;
-	const trimmed = value.trim();
-	return trimmed || null;
-}
-
-function formatDate(value: unknown): string | null {
-	const text = textOf(value);
-	if (!text) return null;
-	const date = new Date(text);
-	if (Number.isNaN(date.getTime())) return null;
-	return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-}
 
 export function Game() {
 	const { params } = useRoute();
+	const { back, route } = useLocation();
 	const game = useContext(CatalogData)?.game;
 	if (!params.q) {
 		return (
@@ -59,292 +20,97 @@ export function Game() {
 		);
 	}
 	if (!game || game.titleId !== params.q.toUpperCase()) return <NotFound />;
-	return <GameDetails key={game.titleId} game={game} />;
-}
-
-function GameDetails({ game }: { game: CatalogGame }) {
-	const { titleId, name } = game;
-	const [hosts, setHosts] = useState<Sources>({});
-	const [loading, setLoading] = useState(true);
-	const [error, setError] = useState<string | null>(null);
-	const [attempt, setAttempt] = useState(0);
-
-	useEffect(() => {
-		setLoading(true);
-		setError(null);
-		const controller = new AbortController();
-		// Allow time for the API's 15-second deadline plus network overhead.
-		const timer = window.setTimeout(() => {
-			controller.abort();
-			setError('the request timed out');
-			setLoading(false);
-		}, 20_000);
-		lookupSources(titleId, name, controller.signal, results => {
-			// Keep completed providers visible while retrying an interrupted stream.
-			setHosts(previous => ({ ...previous, ...results }));
-		})
-			.catch((err: unknown) => {
-				if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'failed to load links');
-			})
-			.finally(() => {
-				window.clearTimeout(timer);
-				if (!controller.signal.aborted) setLoading(false);
-			});
-		return () => {
-			window.clearTimeout(timer);
-			controller.abort();
-		};
-	}, [titleId, name, attempt]);
-
-	const hostEntries = Object.entries(hosts).filter(
-		(entry): entry is [string, HostSource] => entry[1] != null && typeof entry[1] === 'object',
-	);
-	const available = hostEntries.filter(([, source]) => countLinks(source) > 0);
-	const unavailable = hostEntries.filter(([, source]) => countLinks(source) === 0);
-	const failed = hostEntries.some(([, source]) => source.error);
-	const totalLinks = available.reduce((sum, [, source]) => sum + countLinks(source), 0);
-
 	return (
-		<section class="mx-auto max-w-4xl py-6">
-			<div class="mb-4 flex items-center gap-4">
-				<BackLink />
+		<section key={game.titleId} class="mx-auto max-w-4xl pt-2 pb-6 sm:pt-4">
+			<div class="mb-2 flex items-center gap-3 sm:mb-3">
+				<button type="button" onClick={() => (history.length > 1 ? back() : route('/'))}
+					class="-ml-2 inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-muted hover:bg-surface-hover hover:text-ink">
+					<ArrowLeftIcon class="size-4" /> back
+				</button>
 				<Breadcrumbs game={game} />
 			</div>
 			<GameHero game={game} />
-
-			<h2 class="mt-8 text-xl font-bold text-ink">Base game, updates, and DLC sources</h2>
-			{error ? (
-				<div role="status" data-nosnippet="" class="mt-3 text-sm text-muted">Couldn’t load {available.length ? 'all ' : ''}sources: {error}</div>
-			) : available.length === 0 && (
-				<div role="status" data-nosnippet="" class="mt-3 text-sm text-muted">
-					{loading ? `Searching hosts for ${titleId}…` : failed ? 'Some hosts could not be checked.' : 'None of our hosts have links for this title yet.'}
-				</div>
-			)}
-			{!loading && (error || failed) && (
-				<button type="button" class={`${buttonGhost} mt-2`} onClick={() => setAttempt(n => n + 1)}>retry sources</button>
-			)}
-			{available.length > 0 && (
-				<>
-					<p role="status" class="mt-2 text-sm text-muted">
-						{totalLinks} {totalLinks === 1 ? 'link' : 'links'} · {available.length} {available.length === 1 ? 'source' : 'sources'}
-						{loading && ' · Checking other hosts…'}
-					</p>
-					<div class="mt-4 flex flex-col gap-5">
-						{available.map(([name, source]) => (
-							<HostCard key={name} name={name} source={source} />
-						))}
-					</div>
-				</>
-			)}
-
-			{unavailable.length > 0 && (
-				<div class="mt-8">
-					<h2 class="mb-3 text-sm font-semibold tracking-wide text-muted uppercase">unavailable sources</h2>
-					<ul class="flex flex-col divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
-						{unavailable.map(([name, source]) => {
-							const reason = textOf(source.error) ?? 'no links found for this game';
-							const note = textOf(source.notes);
-							return (
-								<li key={name} class="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-baseline sm:gap-3">
-									<span class="shrink-0 font-semibold text-ink">{name}</span>
-									<span class="text-sm text-muted">
-										{reason}
-										{note && <span class="block text-xs opacity-80">{note}</span>}
-									</span>
-								</li>
-							);
-						})}
-					</ul>
-				</div>
-			)}
+			<GameSources titleId={game.titleId} name={game.name} />
 		</section>
-	);
-}
-
-function BackLink() {
-	const { back, route } = useLocation();
-	return (
-		<button
-			type="button"
-			onClick={() => (history.length > 1 ? back() : route('/'))}
-			class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 -ml-2 text-sm font-medium text-muted transition-colors hover:bg-surface-hover hover:text-ink"
-		>
-			<ArrowLeftIcon class="size-4" />
-			back
-		</button>
 	);
 }
 
 function GameHero({ game }: { game: CatalogGame }) {
 	const { name, titleId, bannerUrl, publisher, released, summary, categories } = game;
-	const iconUrl = catalogIcon(game);
+	const icon = catalogIcon(game);
+	const [failed, setFailed] = useState(false);
+	const subtitle = [publisher, released?.slice(0, 4)].filter(Boolean).join(' · ');
 	return (
-		<div class="overflow-hidden rounded-3xl border border-line bg-surface motion-safe:animate-rise">
-			<div class="relative h-40 bg-linear-to-br from-accent/20 to-surface-hover sm:h-64">
+		<div class="overflow-hidden rounded-2xl border border-line bg-surface">
+			<div class="relative">
 				{bannerUrl && (
-					<img src={proxiedImage(bannerUrl, 1280)} alt="" fetchpriority="high" class="size-full object-cover" />
-				)}
-				<div class="absolute inset-0 bg-linear-to-t from-surface via-surface/40 to-transparent" />
-			</div>
-			<div class="relative -mt-14 flex flex-col gap-4 px-5 pb-5 sm:-mt-16 sm:flex-row sm:items-end sm:px-6 sm:pb-6">
-				{iconUrl ? (
-					<img
-						src={proxiedImage(iconUrl, 256)}
-						alt={`${name} cover art`}
-						width="128"
-						height="128"
-						class="size-24 shrink-0 rounded-2xl border-4 border-surface object-cover sm:size-32"
-					/>
-				) : (
-					<div class="grid size-24 shrink-0 place-items-center rounded-2xl border-4 border-surface bg-surface-hover text-muted sm:size-32">
-						<SearchIcon class="size-10 opacity-40" />
+					<div class="absolute inset-y-0 right-0 hidden w-2/5 sm:block">
+						<img src={proxiedImage(bannerUrl, 1280)} alt="" loading="lazy" class="size-full object-cover" />
+						<div class="absolute inset-0 bg-linear-to-r from-surface via-surface/30 to-transparent" />
 					</div>
 				)}
-				<div class="min-w-0 flex-1">
-					<h1 class="text-2xl leading-tight font-bold tracking-tight text-balance text-ink sm:text-3xl">{name}</h1>
-					<div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
-						<span class="text-muted">Nintendo Switch title ID:</span>
+				<div class={`relative grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 p-4 sm:gap-x-5 sm:p-6 ${
+					bannerUrl ? 'sm:w-2/3' : ''
+				}`}>
+					<div class="size-16 overflow-hidden rounded-xl bg-surface-hover min-[370px]:size-20 sm:row-span-2 sm:size-28">
+						{icon && !failed ? (
+							<img src={proxiedImage(icon, 256)} alt="" fetchpriority="high" class="size-full object-cover" onError={() => setFailed(true)} />
+						) : (
+							<div class="grid size-full place-items-center text-muted"><SearchIcon class="size-8 opacity-50" /></div>
+						)}
+					</div>
+					<div class="min-w-0 wrap-anywhere">
+						<h1 class="text-xl leading-tight font-bold tracking-tight text-balance sm:text-2xl">{name}</h1>
+						{subtitle && <p class="mt-1 text-sm text-muted">{subtitle}</p>}
+					</div>
+					<div class="col-span-2 flex flex-wrap items-center gap-x-2 text-sm text-muted sm:col-span-1">
+						<span>Title ID</span>
 						<CopyChip value={titleId} />
 					</div>
 				</div>
 			</div>
-			{!!(summary || publisher || released || categories?.length) && (
-				<div class="border-t border-line px-5 py-4 text-sm sm:px-6">
-					{summary && <p class="text-ink">{summary}</p>}
-					{(publisher || released) && (
-						<p class="mt-2 text-muted">
-							{publisher && `Published by ${publisher}`}
-							{publisher && released && ' · '}
-							{released && <>Switch release: <time dateTime={released}>{released}</time></>}
-						</p>
-					)}
-					{!!categories?.length && <p class="mt-2 text-muted">Genres: {categories.join(', ')}</p>}
-				</div>
+			{(summary || released || !!categories?.length) && (
+				<details class="group border-t border-line text-sm">
+					<summary class="flex min-h-11 cursor-pointer list-none items-center justify-between px-4 font-medium hover:bg-surface-hover sm:px-6">
+						About this game
+						<ChevronIcon class="size-4 text-muted transition-transform group-open:rotate-180" />
+					</summary>
+					<div class="space-y-2 px-4 pt-1 pb-4 wrap-anywhere text-muted sm:px-6">
+						{summary && <p class="leading-relaxed text-ink">{summary}</p>}
+						{released && <p>Switch release: <time dateTime={released}>{released}</time></p>}
+						{!!categories?.length && <p>Genres: {categories.join(', ')}</p>}
+					</div>
+				</details>
 			)}
 		</div>
 	);
 }
 
 function CopyChip({ value }: { value: string }) {
-	const [copied, setCopied] = useState(false);
-
+	const [status, setStatus] = useState('');
 	useEffect(() => {
-		if (!copied) return;
-		const id = window.setTimeout(() => setCopied(false), 1500);
+		if (!status) return;
+		const id = window.setTimeout(() => setStatus(''), 2000);
 		return () => window.clearTimeout(id);
-	}, [copied]);
+	}, [status]);
+
+	async function copy() {
+		try {
+			await navigator.clipboard.writeText(value);
+			setStatus('Copied');
+		} catch {
+			setStatus('Select the ID to copy it manually.');
+		}
+	}
 
 	return (
-		<button
-			type="button"
-			title="copy title id"
-			onClick={() => {
-				navigator.clipboard?.writeText(value).then(() => setCopied(true), () => {});
-			}}
-			class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line px-2.5 py-1 font-mono text-xs text-muted transition-colors hover:border-line-strong hover:text-ink"
-		>
-			{value}
-			{copied ? <CheckIcon class="size-3.5 text-accent-text" /> : <CopyIcon class="size-3.5" />}
-		</button>
-	);
-}
-
-function HostCard({ name, source }: { name: string; source: HostSource }) {
-	const note = textOf(source.notes);
-	const sourceLink = textOf(source.link);
-	const date = formatDate(source.pubDate);
-	const total = countLinks(source);
-
-	return (
-		<article class="overflow-hidden rounded-2xl border border-line bg-surface motion-safe:animate-rise">
-			<header class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-5 py-4">
-				<h3 class="text-lg font-bold text-ink">{name}</h3>
-				<span class="rounded-md bg-surface-hover px-2 py-0.5 text-xs font-medium text-muted">
-					{total} {total === 1 ? 'link' : 'links'}
-				</span>
-				<div class="ml-auto flex items-center gap-3 text-xs text-muted">
-					{date && <span>updated {date}</span>}
-					{sourceLink && (
-						<a
-							href={sourceLink}
-							target="_blank"
-							rel="noreferrer"
-							class="inline-flex items-center gap-1 font-medium text-accent-text hover:underline"
-						>
-							source page
-							<ExternalIcon class="size-3.5" />
-						</a>
-					)}
-				</div>
-			</header>
-
-			<div class="flex flex-col gap-5 p-5">
-				{note && (
-					<div class="flex gap-3 rounded-xl bg-accent/10 p-3 text-sm text-ink">
-						<InfoIcon class="size-5 shrink-0 text-accent-text" />
-						<p>{note}</p>
-					</div>
-				)}
-
-				{SUBSECTIONS.map((sub) => {
-					const links = linksOf(source, sub.key);
-					if (links.length === 0) return null;
-					const versions = sub.key === 'update' ? groupBy(links, (l) => textOf(l.version)) : [{ key: null, items: links }];
-					return (
-						<div key={sub.key}>
-							<h4 class="mb-2.5 text-xs font-semibold tracking-wider text-muted uppercase">{sub.label}</h4>
-							<div class="flex flex-col gap-3">
-								{versions.map((version) => (
-									<div key={version.key ?? 'default'}>
-										{version.key && (
-											<p class="mb-2 inline-block rounded-md border border-line px-2 py-0.5 font-mono text-xs text-ink">
-												{version.key}
-											</p>
-										)}
-										<MirrorList links={version.items} />
-									</div>
-								))}
-							</div>
-						</div>
-					);
-				})}
-
-				{textOf(source.error) && (
-					<p class="flex items-center gap-2 text-sm text-muted">
-						<WarningIcon class="size-4 shrink-0" />
-						{source.error}
-					</p>
-				)}
-			</div>
-		</article>
-	);
-}
-
-function MirrorList({ links }: { links: GameLink[] }) {
-	return (
-		<ul class="flex flex-col gap-2">
-			{groupDownloads(links).map(({ key, name, downloads }) => (
-				<li
-					key={key}
-					class="flex flex-col gap-2 rounded-xl border border-line px-3 py-2.5 sm:flex-row sm:items-center sm:gap-4"
-				>
-					<span class="min-w-28 text-sm font-semibold wrap-anywhere text-ink">{name}</span>
-					<div class="flex flex-wrap gap-2 sm:ml-auto sm:justify-end">
-						{downloads.map(({ url, label }) => (
-							<a
-								key={url}
-								href={url}
-								target="_blank"
-								rel="noreferrer"
-								class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-on-accent transition motion-safe:hover:-translate-y-px hover:bg-accent-hover"
-							>
-								<DownloadIcon class="size-4" />
-								{label}
-							</a>
-						))}
-					</div>
-				</li>
-			))}
-		</ul>
+		<>
+			<button type="button" title="copy title ID" aria-label={`Copy title ID ${value}`} onClick={copy}
+				class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-1.5 font-mono text-xs text-ink hover:bg-surface-hover">
+				<span class="select-all">{value}</span>
+				{status === 'Copied' ? <CheckIcon class="size-4 text-accent-text" /> : <CopyIcon class="size-4 text-accent-text" />}
+			</button>
+			<span role="status" class="text-xs">{status}</span>
+		</>
 	);
 }
