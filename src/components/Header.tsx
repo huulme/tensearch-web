@@ -108,7 +108,7 @@ export function Header() {
 							href="https://discord.com/invite/9xKzzdabKC"
 							target="_blank"
 							rel="noreferrer"
-							class={`${iconButton} max-sm:hidden`}
+							class={iconButton}
 							aria-label="discord"
 							title="discord"
 						>
