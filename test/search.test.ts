@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { findGames, searchGames } from '../src/search.ts';
-import { readSearchIndex } from '../src/search-index.ts';
+import { readSearchIcons, readSearchIndex } from '../src/search-index.ts';
 
 const games = [
 	'Animal Crossing: New Horizons Island Transfer Tool',
@@ -45,6 +45,15 @@ test('relevance favors exact titles, shorter prefix matches and common aliases',
 	assert.match(searchGames(games, 'BOTW')[0]!.name, /Breath of the Wild/);
 	assert.match(searchGames(games, 'zelda totk')[0]!.name, /Tears of the Kingdom/);
 	assert.match(searchGames(games, 'mk8d')[0]!.name, /Mario Kart/);
+});
+
+test('ranks word starts ahead of substrings and only matches numbers at word boundaries', () => {
+	const titles = ['Cart', 'Art', 'Art Lab', 'Artist', 'Fine Art', 'Test 12', 'Test 2']
+		.map((name, i) => ({ ...games[i]!, name }));
+	const names = (q: string) => searchGames(titles, q).map(game => game.name);
+	assert.deepEqual(names('art'), ['Art', 'Art Lab', 'Artist', 'Fine Art', 'Cart']);
+	assert.deepEqual(names('2 test'), ['Test 2']);
+	assert.deepEqual(names('art fine'), ['Fine Art']);
 });
 
 test('misses recover a single edit in context or suggest recognizable words', () => {
@@ -93,6 +102,39 @@ test('catalog storage reuses one validated revision and recovers from corruption
 		assert.equal(requests, 4);
 	} finally {
 		if (saved) Object.defineProperty(globalThis, 'caches', saved);
+		else Reflect.deleteProperty(globalThis, 'caches');
+	}
+});
+
+test('artwork is cached separately and a failed or malformed icon response is retryable', async t => {
+	const original = Object.getOwnPropertyDescriptor(globalThis, 'caches');
+	const entries = new Map<string, Response>();
+	const icons = { [games[0]!.titleId]: 'cover.jpg' };
+	let requests = 0;
+	t.mock.method(globalThis, 'fetch', async (path: string) => {
+		if (path === '/search-index.json') return Response.json(games);
+		assert.equal(path, '/search-icons.json');
+		requests++;
+		if (requests === 1) return new Response(null, { status: 503 });
+		return Response.json(requests === 2 ? { wrong: 42 } : icons);
+	});
+	const cache = {
+		match: async (path: string) => entries.get(path)?.clone(),
+		put: async (path: string, response: Response) => { entries.set(path, response); },
+	};
+	try {
+		Object.defineProperty(globalThis, 'caches', { configurable: true, value: { open: async () => cache } });
+		assert.deepEqual(await readSearchIndex('a'), games);
+		assert.equal(requests, 0);
+		await assert.rejects(readSearchIcons('b'), /503/);
+		await assert.rejects(readSearchIcons('b'), /invalid search icons/);
+		assert.deepEqual(await readSearchIcons('b'), icons);
+		assert.deepEqual(await readSearchIcons('b'), icons);
+		assert.equal(requests, 3);
+		assert.equal(entries.size, 2);
+		assert.deepEqual(await readSearchIndex('a'), games);
+	} finally {
+		if (original) Object.defineProperty(globalThis, 'caches', original);
 		else Reflect.deleteProperty(globalThis, 'caches');
 	}
 });

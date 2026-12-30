@@ -2,6 +2,7 @@ import type { JSX } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 import { gamePath } from '../catalog';
+import { gameIndex } from '../search-index';
 import { CloseIcon, SearchIcon } from './Icons';
 
 type SearchBarProps = {
@@ -66,6 +67,11 @@ export function SearchBar({ size = 'sm', autoFocus = false, class: className = '
 		if (q === routeQuery) return;
 
 		if (live) {
+			// Overlap the first name search with the debounce. A pasted ID skips
+			// the index entirely, and the results page handles failures and retries.
+			if (!isSearch && !gameIndex.current && !/^[a-f0-9]+$/i.test(q)) {
+				void gameIndex.load().catch(() => { /* Results will retry on mount. */ });
+			}
 			timer.current = window.setTimeout(() => searchByName(q, true), 100);
 		} else {
 			searchByName(q, false);

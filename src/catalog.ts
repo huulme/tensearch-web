@@ -10,6 +10,7 @@ export type CatalogGame = {
 };
 
 export type SearchGame = Pick<CatalogGame, 'titleId' | 'name' | 'publisher' | 'released' | 'icon'>;
+export type SearchIcons = Record<string, string>;
 
 export type CatalogGroup = {
 	letter: string;
@@ -23,6 +24,7 @@ export type CatalogPageData = {
 
 export const catalogPath = '/games/';
 export const searchIndexPath = '/search-index.json';
+export const searchIconsPath = '/search-icons.json';
 export const iconOrigin = 'https://img-eshop.cdn.nintendo.net/i/';
 export const imageProxyOrigin = 'https://wsrv.nl';
 
@@ -30,9 +32,10 @@ export function proxiedImage(url: string, width: number) {
 	return `${imageProxyOrigin}?url=${encodeURIComponent(url)}&output=webp&w=${width}`;
 }
 
-export function catalogIcon(game: CatalogGame) {
-	if (!game.icon || game.icon.startsWith('https://')) return game.icon;
-	return `${iconOrigin}${game.icon}`;
+export function catalogIcon(game: CatalogGame, icons?: SearchIcons | null) {
+	const icon = game.icon ?? icons?.[game.titleId];
+	if (!icon || icon.startsWith('https://')) return icon;
+	return `${iconOrigin}${icon}`;
 }
 
 export function gamePath(titleId: string) {

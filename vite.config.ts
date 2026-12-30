@@ -5,10 +5,10 @@ import { createHash } from 'node:crypto';
 import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { catalogPath, searchIndexPath, serializePageData } from './src/catalog';
+import { catalogPath, searchIconsPath, searchIndexPath, serializePageData } from './src/catalog';
 import { catalogPagePath } from './src/catalog-data';
 import { siteOrigin } from './src/seo';
-import { loadCatalog } from './scripts/catalog';
+import { loadCatalog, searchAssets } from './scripts/catalog';
 
 const prerenderScript = fileURLToPath(new URL('./src/prerender.tsx', import.meta.url));
 const snapshotModule = 'virtual:catalog-snapshot';
@@ -16,15 +16,15 @@ const snapshotModule = 'virtual:catalog-snapshot';
 export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> => {
 	const catalog = isPreview ? undefined : await loadCatalog();
 	const snapshot = catalog?.pages ?? {};
-	const searchIndex = JSON.stringify(catalog?.index);
+	const assets = searchAssets(catalog?.index ?? []);
+	const version = (json: string) => JSON.stringify(createHash('sha256').update(json).digest('hex').slice(0, 16));
 	const paths = Object.keys(snapshot);
 	if (catalog) console.log(`TitleDB: ${catalog.index.length} games.`);
 
 	return {
 		define: {
-			'import.meta.env.VITE_INDEX_VERSION': JSON.stringify(
-				createHash('sha256').update(searchIndex ?? '').digest('hex').slice(0, 16),
-			),
+			'import.meta.env.VITE_INDEX_VERSION': version(assets[searchIndexPath]),
+			'import.meta.env.VITE_ICONS_VERSION': version(assets[searchIconsPath]),
 		},
 		logLevel: command === 'build' ? 'warn' : 'info',
 		build: { reportCompressedSize: false },
@@ -44,10 +44,12 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 				name: 'catalog-dev',
 				apply: 'serve',
 				configureServer(server) {
-					server.middlewares.use(searchIndexPath, (_req, res) => {
-						res.setHeader('Content-Type', 'application/json');
-						res.end(searchIndex);
-					});
+					for (const [path, json] of Object.entries(assets)) {
+						server.middlewares.use(path, (_req, res) => {
+							res.setHeader('Content-Type', 'application/json');
+							res.end(json);
+						});
+					}
 				},
 				transformIndexHtml(_html, ctx) {
 					const path = catalogPagePath(new URL(ctx.originalUrl ?? ctx.path, siteOrigin).pathname);
@@ -75,7 +77,9 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 						for (const [filename, output] of Object.entries(bundle)) {
 							if (output.type === 'chunk' && output.facadeModuleId === normalizePath(prerenderScript)) delete bundle[filename];
 						}
-						this.emitFile({ type: 'asset', fileName: searchIndexPath.slice(1), source: searchIndex });
+						for (const [path, source] of Object.entries(assets)) {
+							this.emitFile({ type: 'asset', fileName: path.slice(1), source });
+						}
 						const urls = ['/', ...paths].map(path => `\t<url><loc>${siteOrigin}${path}</loc></url>`).join('\n');
 						this.emitFile({
 							type: 'asset',

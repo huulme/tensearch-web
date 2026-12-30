@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import {
-	catalogPath, gamePath, iconOrigin,
+	catalogPath, gamePath, iconOrigin, searchIconsPath, searchIndexPath,
 	type CatalogGame, type CatalogGroup, type CatalogPageData, type SearchGame,
 } from '../src/catalog.ts';
 
@@ -112,6 +112,18 @@ export function buildCatalog(dump: unknown) {
 	}
 	pages[catalogPath] = { directory: buildDirectory(index) };
 	return { pages, index };
+}
+
+// Make names searchable before downloading artwork metadata. Key by title ID
+// so a deployment between the two requests can't attach another game's icon.
+export function searchAssets(index: SearchGame[]) {
+	// Sorting by ID keeps the icon file cacheable when titles are renamed.
+	const icons = index.map(game => [game.titleId, game.icon] as const);
+	icons.sort(([a], [b]) => a.localeCompare(b));
+	return {
+		[searchIndexPath]: JSON.stringify(index, ['titleId', 'name', 'released', 'publisher']),
+		[searchIconsPath]: JSON.stringify(Object.fromEntries(icons)),
+	};
 }
 
 export async function loadCatalog() {

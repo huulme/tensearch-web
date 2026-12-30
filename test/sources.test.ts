@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { groupDownloads, lookupSources, recentSources, rememberSources, updateVersions, type Sources } from '../src/sources.ts';
 
 const titleId = '0100ABC000001000';
-const title = 'Écho & Quest';
+const title = 'Écho’s™ & Quest';
 const headers = { 'Content-Type': 'application/x-ndjson; charset=utf-8' };
 const first = { A: { base: [{ host: 'Écho', url: 'https://example.com/base' }] } };
 const line = (hosts: Sources) => JSON.stringify({ titleId, hosts });
@@ -66,7 +66,7 @@ test('shows the first result while the stream is open and merges chunked UTF-8 r
 		const url = new URL(input);
 		assert.equal(url.pathname, '/search');
 		assert.equal(url.searchParams.get('titleId'), titleId);
-		assert.equal(url.searchParams.get('title'), title);
+		assert.equal(url.searchParams.get('title'), 'echos quest');
 		assert.equal(new Headers(init.headers).get('Accept'), 'application/x-ndjson');
 		assert.equal(init.signal, controller.signal);
 		return new Response(stream.readable, { headers });
@@ -92,6 +92,16 @@ test('shows the first result while the stream is open and merges chunked UTF-8 r
 	await writer.close();
 	await lookup;
 	assert.deepEqual(updates, [first, { ...first, ...second }, { ...first, ...second, ...third }]);
+});
+
+test('symbol-only titles still reach ID-based providers', async t => {
+	t.mock.method(globalThis, 'fetch', async (input: string) => {
+		const params = new URL(input).searchParams;
+		assert.equal(params.get('titleId'), titleId);
+		assert.equal(params.get('title'), titleId.toLowerCase());
+		return Response.json({ titleId, hosts: first });
+	});
+	await lookupSources(titleId, '★', new AbortController().signal, () => {});
 });
 
 test('accepts the combined JSON response and reports API validation errors', async t => {

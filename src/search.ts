@@ -13,7 +13,7 @@ const aliases = new Map(Object.entries({
 	pla: 'pokemon legends arceus',
 }));
 
-function normalize(value: string) {
+export function normalizeTitle(value: string) {
 	return value.normalize('NFD').toLowerCase()
 		.replace(/[\p{M}™®©'’]/gu, '')
 		.replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -25,17 +25,23 @@ const indexes = new WeakMap<readonly SearchGame[], Index>();
 
 function rank(games: readonly SearchGame[], names: string[], query: string, fragment?: string) {
 	const terms = query.split(' ');
+	const longest = terms.reduce((a, b) => a.length >= b.length ? a : b);
+	const wordQuery = ' ' + query;
+	const wordTerms = terms.map(term => ' ' + term);
+	const numeric = terms.some(term => /^\d+$/.test(term));
 	const hits: { game: SearchGame; score: number; length: number }[] = [];
-	for (const [i, game] of games.entries()) {
+	for (let i = 0; i < games.length; i++) {
 		const name = names[i]!;
+		// Every name match needs every term. Only ID fragments can match without one.
+		if (!fragment && !name.includes(longest)) continue;
+		const game = games[i]!;
 		let score: number;
 		if (name === query) score = 0;
 		else if (fragment && game.titleId.startsWith(fragment)) score = 1;
-		else if (name.startsWith(query + ' ')) score = 2;
-		else if (name.startsWith(query)) score = 3;
-		else if (name.includes(' ' + query)) score = 4;
-		else if (terms.every(term => name.startsWith(term) || name.includes(' ' + term))) score = 5;
-		else if (terms.every(term => name.includes(term) && !/^\d+$/.test(term))) score = 6;
+		else if (name.startsWith(query)) score = name[query.length] === ' ' ? 2 : 3;
+		else if (name.includes(wordQuery)) score = 4;
+		else if (terms.length > 1 && terms.every((term, j) => name.startsWith(term) || name.includes(wordTerms[j]!))) score = 5;
+		else if (!numeric && terms.every(term => name.includes(term))) score = 6;
 		else if (fragment && fragment.length >= 6 && game.titleId.includes(fragment)) score = 7;
 		else continue;
 		hits.push({ game, score, length: name.length });
@@ -65,7 +71,7 @@ export type Matches = {
 };
 
 export function findGames(games: readonly SearchGame[], value: string): Matches {
-	const query = normalize(value);
+	const query = normalizeTitle(value);
 	if (!query) return { items: [] };
 	if (/^[a-f0-9]{16}$/.test(query)) {
 		const id = query.toUpperCase();
@@ -73,7 +79,7 @@ export function findGames(games: readonly SearchGame[], value: string): Matches 
 	}
 	let index = indexes.get(games);
 	if (!index) {
-		index = { names: games.map(game => normalize(game.name)) };
+		index = { names: games.map(game => normalizeTitle(game.name)) };
 		indexes.set(games, index);
 	}
 	const fragment = /^[a-f0-9]{4,15}$/.test(query) && (query.length >= 6 || /\d/.test(query)) ? query.toUpperCase() : undefined;
@@ -99,14 +105,20 @@ export function findGames(games: readonly SearchGame[], value: string): Matches 
 	// A valid word can still be a typo in context (e.g. “mario cart”).
 	const suggestions = new Set<string>();
 	const corrections = new Map<string, number>();
-	for (const name of index.names) {
-		const missing = terms.filter(term => !name.includes(term));
-		if (missing.length !== 1) continue;
-		const term = missing[0]!;
+	const correctable = new Set(terms.filter(term => !aliases.has(term) && /^\p{L}{4,32}$/u.test(term)));
+	if (terms.length === 1 && !correctable.size) return { items, suggestions: [] };
+	titles: for (const name of index.names) {
+		let term: string | undefined;
+		for (const part of terms) {
+			if (name.includes(part)) continue;
+			if (term) continue titles;
+			term = part;
+		}
+		if (!term) continue;
 		for (const other of terms) {
 			if (other !== term && other.length >= 3) suggestions.add(other);
 		}
-		if (aliases.has(term) || !/^\p{L}{4,32}$/u.test(term)) continue;
+		if (!correctable.has(term)) continue;
 		for (const word of name.split(' ')) {
 			if (word.length < 4 || !near(term, word)) continue;
 			const correction = terms.map(t => t === term ? word : t).join(' ');

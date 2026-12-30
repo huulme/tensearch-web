@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import { useLocation, useRoute } from 'preact-iso';
 import { catalogIcon, catalogPath, gamePath, proxiedImage, type SearchGame } from '../catalog';
 import { findGames } from '../search';
-import { cachedGames, loadIndex } from '../search-index';
+import { gameIcons, gameIndex } from '../search-index';
 import { FilterIcon, GridIcon, ListIcon, SearchIcon, WarningIcon } from '../components/Icons';
 import { Status, buttonGhost } from '../components/ui';
 
@@ -39,14 +39,15 @@ function Results({ q }: { q: string }) {
 	const [filtersOpen, setFiltersOpen] = useState(false);
 	const [view, setView] = useState(preferredView);
 	// Render the previous list immediately so Back can restore its scroll position.
-	const [games, setGames] = useState(cachedGames);
+	const [games, setGames] = useState(gameIndex.current);
+	const [icons, setIcons] = useState(gameIcons.current);
 	const [limit, setLimit] = useState(pageSize);
 	const [failed, setFailed] = useState(false);
 	const [attempt, setAttempt] = useState(0);
 	const matches = useMemo(() => games && findGames(games, q), [games, q]);
-	const items = useMemo(() => matches?.items.filter(game =>
+	const items = useMemo(() => !active ? matches?.items : matches?.items.filter(game =>
 		(!publisher || game.publisher === publisher) && (!year || game.released?.slice(0, 4) === year)
-	), [matches, publisher, year]);
+	), [matches, active, publisher, year]);
 
 	useLayoutEffect(() => setLimit(history.state?.searchLimit ?? pageSize), [q, publisher, year]);
 
@@ -77,13 +78,23 @@ function Results({ q }: { q: string }) {
 		if (games) return;
 		let cancelled = false;
 		setFailed(false);
-		loadIndex().then(index => {
+		gameIndex.load().then(index => {
 			if (!cancelled) setGames(index);
 		}).catch(() => {
 			if (!cancelled) setFailed(true);
 		});
 		return () => { cancelled = true; };
 	}, [games, attempt]);
+
+	const hasResults = !!items?.length;
+	useEffect(() => {
+		if (!hasResults || icons) return;
+		let cancelled = false;
+		gameIcons.load().then(data => {
+			if (!cancelled) setIcons(data);
+		}).catch(() => { /* Keep the results usable without artwork. */ });
+		return () => { cancelled = true; };
+	}, [hasResults, icons]);
 
 	if (failed) {
 		return (
@@ -175,7 +186,7 @@ function Results({ q }: { q: string }) {
 			) : (
 				<div class={view === 'grid' ? grid : 'flex flex-col gap-2'}>
 					{items.slice(0, limit).map((item, i) => (
-						<Listing key={item.titleId} item={item} view={view}
+						<Listing key={item.titleId} item={item} icon={catalogIcon(item, icons)} view={view}
 							showId={!!matches.fragment || item.name === items[i - 1]?.name || item.name === items[i + 1]?.name} />
 					))}
 				</div>
@@ -226,8 +237,7 @@ function Filters({ games, publisher, year, onChange }: {
 	);
 }
 
-function Listing({ item, view, showId }: { item: SearchGame; view: View; showId: boolean }) {
-	const icon = catalogIcon(item);
+function Listing({ item, icon, view, showId }: { item: SearchGame; icon?: string; view: View; showId: boolean }) {
 	const [broken, setBroken] = useState(false);
 	const list = view === 'list';
 	const subtitle = [item.publisher, item.released?.slice(0, 4)].filter(Boolean).join(' · ');

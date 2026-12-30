@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildCatalog } from '../scripts/catalog.ts';
-import { catalogIcon, catalogPath, gamePath, iconOrigin, parseSearchIndex, searchGames, serializePageData } from '../src/catalog.ts';
+import { buildCatalog, searchAssets } from '../scripts/catalog.ts';
+import {
+	catalogIcon, catalogPath, gamePath, iconOrigin, parseSearchIndex, searchGames, searchIconsPath,
+	searchIndexPath, serializePageData,
+} from '../src/catalog.ts';
 
 const id = (n: number) => `0100ABC${n.toString(16).toUpperCase().padStart(6, '0')}000`;
 
@@ -61,6 +64,24 @@ test('excludes matching names anywhere, regardless of case or duplicate order', 
 	assert.deepEqual(Object.keys(pages), [gamePath(id(1)), catalogPath]);
 	assert.deepEqual(index.map(game => game.titleId), [id(1)]);
 	assert.deepEqual(directoryOf(pages).flatMap(group => group.links.map(game => game.titleId)), [id(1)]);
+});
+
+test('search results work before artwork loads and join icons by ID across catalog revisions', () => {
+	const { index } = buildCatalog({
+		first: { id: id(1), name: 'Echo', iconUrl: `${iconOrigin}a.jpg`, publisher: 'Studio', releaseDate: 20250201 },
+		second: { id: id(2), name: 'Echo', iconUrl: 'https://example.com/b.jpg' },
+		sparse: { id: id(3), name: 'Echo' },
+	});
+	const assets = searchAssets(index);
+	assert.equal(searchAssets([...index].reverse())[searchIconsPath], assets[searchIconsPath]);
+	const games = parseSearchIndex(JSON.parse(assets[searchIndexPath]));
+	assert.ok(games.every(game => !('icon' in game)));
+	assert.deepEqual(searchGames(games, 'echo')[0], { titleId: id(1), name: 'Echo', publisher: 'Studio', released: '2025-02-01' });
+	const icons = JSON.parse(searchAssets(index.slice(1).reverse())[searchIconsPath]);
+	assert.equal(catalogIcon(games[0]!, icons), undefined);
+	assert.equal(catalogIcon(games[1]!, icons), 'https://example.com/b.jpg');
+	assert.equal(catalogIcon(games[2]!, icons), undefined);
+	assert.equal(catalogIcon(games[0]!, JSON.parse(assets[searchIconsPath])), `${iconOrigin}a.jpg`);
 });
 
 test('the directory groups nonletters, orders titles naturally and distinguishes duplicate names', () => {

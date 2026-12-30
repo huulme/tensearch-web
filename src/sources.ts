@@ -1,3 +1,5 @@
+import { normalizeTitle } from './search';
+
 export type GameLink = {
 	url: string;
 	host: string | null;
@@ -139,7 +141,8 @@ export function recentSources(titleId: string): Sources {
 }
 
 export async function lookupSources(titleId: string, title: string, signal: AbortSignal, onUpdate: (hosts: Sources, total?: number) => void) {
-	const params = new URLSearchParams({ titleId, title });
+	// Symbol-only titles can still be looked up by ID.
+	const params = new URLSearchParams({ titleId, title: normalizeTitle(title) || titleId.toLowerCase() });
 	const accept = typeof TextDecoderStream === 'undefined' ? 'application/json' : streamType;
 	const response = await fetch(`${apiOrigin}/search?${params}`, { signal, headers: { Accept: accept } });
 	const count = Number(response.headers.get('X-Provider-Count'));
