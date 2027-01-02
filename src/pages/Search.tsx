@@ -217,7 +217,7 @@ function Filters({ games, publisher, year, onChange }: {
 		if (year) years.add(year);
 		return { publishers: [...publishers].sort((a, b) => a.localeCompare(b)), years: [...years].sort().reverse() };
 	}, [games, publisher, year]);
-	const select = 'mt-1 block h-11 w-full rounded-lg border border-line bg-canvas px-2 text-base text-ink sm:text-sm';
+	const select = 'mt-1 block h-11 w-full rounded-lg border border-line-strong bg-canvas px-2 text-base text-ink sm:text-sm';
 	return (
 		<div class="mb-5 flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-surface p-3 text-sm text-muted sm:p-4">
 			<label class="min-w-0 flex-1">publisher

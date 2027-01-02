@@ -24,8 +24,8 @@
 	--color-canvas: light-dark(#fcf8fb, #14131a);
 	--color-surface: light-dark(#ffffff, #201e28);
 	--color-surface-hover: light-dark(#fdebf4, #342536);
-	--color-line: light-dark(#e8dfe7, #36323f);
-	--color-line-strong: light-dark(#d58eb0, #a06385);
+	--color-line: light-dark(#d6c9d6, #454054);
+	--color-line-strong: light-dark(#bd6c99, #a06385);
 	--color-ink: light-dark(#27202e, #f8f5fb);
 	--color-muted: light-dark(#695e73, #b9b1c3);
 

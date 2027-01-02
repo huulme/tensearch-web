@@ -126,7 +126,7 @@ export function SearchBar({ size = 'sm', autoFocus = false, class: className = '
 			role="search"
 			action="/search"
 			onSubmit={handleSubmit}
-			class={`group relative flex items-center rounded-2xl border-2 border-line bg-surface transition-colors focus-within:border-accent hover:border-line-strong focus-within:hover:border-accent ${
+			class={`group relative flex items-center rounded-2xl border-2 border-line-strong bg-surface transition-colors hover:border-accent focus-within:border-accent ${
 				large ? 'h-14' : 'h-12 sm:h-11'
 			} ${className}`}
 		>
