@@ -109,10 +109,10 @@ function Results({ q }: { q: string }) {
 		<section class="py-4 sm:py-7">
 			<div class="mb-4 flex items-center justify-between gap-2 sm:mb-5">
 				<div class="min-w-0" aria-live="polite" aria-atomic="true">
-					<h1 class="wrap-anywhere text-2xl font-bold tracking-tight max-sm:sr-only">
+					<h1 class="wrap-anywhere text-xl font-bold tracking-tight sm:text-2xl">
 						<span class="font-medium text-muted">results for </span>“{q}”
 					</h1>
-					<p class="text-sm font-semibold sm:mt-1 sm:font-normal sm:text-muted">
+					<p class="mt-1 text-sm text-muted">
 						{items ? `${items.length.toLocaleString()} ${items.length === 1 ? 'game' : 'games'}` : 'searching…'}
 					</p>
 				</div>
