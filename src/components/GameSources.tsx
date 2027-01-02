@@ -116,12 +116,12 @@ export function GameSources({ titleId, name }: { titleId: string; name: string }
 					<button type="button" key={key} id={`tab-${key}`} role="tab"
 						aria-controls={`sources-${key}`} aria-selected={active === key} tabIndex={active === key ? 0 : -1}
 						onClick={() => select(key)} onKeyDown={e => navigate(e, i)}
-						class={`flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-xl text-xs font-semibold transition-colors min-[370px]:gap-2 min-[370px]:text-sm ${
+						class={`flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-xs font-semibold transition-colors min-[370px]:text-sm sm:flex-row sm:gap-2 ${
 							active === key ? 'bg-accent text-on-accent' : 'text-muted hover:bg-surface-hover hover:text-ink'
 						}`}>
 						{label}
-						<span class={`rounded-md px-1.5 py-0.5 text-xs tabular-nums ${active === key ? 'bg-on-accent/15' : 'bg-canvas'}`}>
-							{providers.length}<span class="sr-only"> {providers.length === 1 ? 'source' : 'sources'}</span>
+						<span class={`rounded-md px-1.5 py-0.5 text-xs font-medium tabular-nums ${active === key ? 'bg-on-accent/15' : 'bg-canvas'}`}>
+							{providers.length} {providers.length === 1 ? 'source' : 'sources'}
 						</span>
 					</button>
 				))}
