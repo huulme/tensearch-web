@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 import { SearchBar } from './SearchBar';
-import { Donate, donationPanelId, type DonationMode } from './Donate';
+import { Donate, donationPanelId, donationRequestEvent, type DonationMode } from './Donate';
 import { Settings } from './Settings';
 import { CogIcon, DiscordIcon, HeartIcon, Logo } from './Icons';
 
@@ -10,7 +10,6 @@ const iconButton =
 
 const DONATION_PROMPT_KEY = 'tensearch:donation-prompt';
 const DONATION_MODE_KEY = 'tensearch:donation-mode';
-const DONATION_PROMPT_DELAY = 5_000;
 const DONATION_PROMPT_COOLDOWN = 24 * 60 * 60 * 1000;
 
 export function Header() {
@@ -36,11 +35,16 @@ export function Header() {
 		return () => window.removeEventListener('pageshow', restoreDonation);
 	}, []);
 
+	// Ask for support once the visitor has actually received game links,
+	// not on a timer before they have found anything.
 	useEffect(() => {
-		if (donationMode || settingsOpen) return;
-		const timer = window.setTimeout(() => openDonation('prompt'), DONATION_PROMPT_DELAY);
-		return () => window.clearTimeout(timer);
-	}, [path, donationMode, settingsOpen]);
+		if (settingsOpen) return;
+		function onDonationRequest() {
+			openDonation('prompt');
+		}
+		window.addEventListener(donationRequestEvent, onDonationRequest);
+		return () => window.removeEventListener(donationRequestEvent, onDonationRequest);
+	}, [settingsOpen]);
 
 	function updateDonation(mode: DonationMode | null) {
 		try {

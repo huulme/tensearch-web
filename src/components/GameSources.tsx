@@ -1,6 +1,7 @@
 import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { lookupSources, recentSources, rememberSources, type HostSource, type Sources } from '../sources';
+import { donationRequestEvent } from './Donate';
 import { ChevronIcon, WarningIcon } from './Icons';
 import { SourceCard } from './SourceCard';
 import { buttonGhost } from './ui';
@@ -34,14 +35,17 @@ function useSources(titleId: string, name: string) {
 			controller.abort();
 			fail('The source check timed out.');
 		}, 20_000);
+		let hasLinks = false;
 		lookupSources(titleId, name, controller.signal, (checked, total) => {
 			rememberSources(titleId, checked);
+			hasLinks = Object.values(checked).some(source => !!source && sections.some(({ key }) => source[key]?.length));
 			// Show the previous cards until their individual providers respond.
 			// Only records from this request count toward progress.
 			setLookup(previous => ({ hosts: { ...previous.hosts, ...checked }, checked, total, loading: true }));
 		}).then(() => {
 			if (controller.signal.aborted) return;
 			setLookup(previous => ({ ...previous, hosts: previous.checked, loading: false }));
+			if (hasLinks) window.dispatchEvent(new Event(donationRequestEvent));
 		}).catch((error: unknown) => {
 			if (controller.signal.aborted) return;
 			fail(error instanceof Error && error.message === 'the source stream ended early'

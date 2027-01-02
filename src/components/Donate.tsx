@@ -3,6 +3,7 @@ import { Modal } from './Modal';
 import { buttonGhost, buttonPrimary } from './ui';
 
 export const donationPanelId = 'donation-panel';
+export const donationRequestEvent = 'tensearch:donate-request';
 export type DonationMode = 'prompt' | 'modal';
 
 type DonateProps = {
