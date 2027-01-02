@@ -28,20 +28,20 @@ export function Catalog() {
 function Directory({ groups }: { groups: CatalogGroup[] }) {
 	return (
 		<>
-			<nav aria-label="Browse games by first letter" class="sticky top-16 z-10 mt-4 grid grid-cols-9 border-b border-line bg-canvas py-2 sm:grid-cols-14 lg:grid-cols-27">
+			<nav aria-label="Browse games by first letter" class="sticky top-16 z-10 mt-4 -mx-4 flex gap-1 overflow-x-auto border-b border-line bg-canvas px-4 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:grid-cols-14 sm:gap-0 sm:overflow-visible sm:px-0 lg:grid-cols-27">
 				{groups.map(({ letter }) => (
 					<a
 						key={letter}
 						href={`#${letter}`}
 						aria-label={letter === 'other' ? 'Numbers, symbols and other titles' : undefined}
-						class="grid h-8 place-items-center rounded-lg font-semibold text-accent-text hover:bg-surface-hover"
+						class="grid h-9 min-w-9 shrink-0 place-items-center rounded-lg font-semibold text-accent-text hover:bg-surface-hover sm:h-8 sm:min-w-0"
 					>
 						{letter === 'other' ? '#' : letter}
 					</a>
 				))}
 			</nav>
 			{groups.map(({ letter, links }) => (
-				<section key={letter} id={letter} class="mt-8 scroll-mt-48 sm:scroll-mt-40 lg:scroll-mt-32">
+				<section key={letter} id={letter} class="mt-8 scroll-mt-32 sm:scroll-mt-40 lg:scroll-mt-32">
 					<h2 class="mb-2 flex items-baseline gap-3 text-2xl font-bold text-ink">
 						{letter === 'other' ? 'Other titles' : letter}
 						<span class="text-sm font-normal text-muted">{links.length.toLocaleString('en-US')} {links.length === 1 ? 'game' : 'games'}</span>
