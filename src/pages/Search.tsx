@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { useLocation, useRoute } from 'preact-iso';
 import { catalogIcon, catalogPath, gamePath, proxiedImage, type SearchGame } from '../catalog';
 import { findGames } from '../search';
@@ -34,14 +34,16 @@ export function Search() {
 
 function Results({ q }: { q: string }) {
 	const { path, query, route } = useLocation();
-	const { publisher = '', year = '' } = query;
+	const { publisher = '', year = '', page: pageParam = '' } = query;
+	const requestedPage = Number(pageParam);
+	const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+	const limit = page * pageSize;
 	const active = Number(!!publisher) + Number(!!year);
 	const [filtersOpen, setFiltersOpen] = useState(false);
 	const [view, setView] = useState(preferredView);
 	// Render the previous list immediately so Back can restore its scroll position.
 	const [games, setGames] = useState(gameIndex.current);
 	const [icons, setIcons] = useState(gameIcons.current);
-	const [limit, setLimit] = useState(pageSize);
 	const [failed, setFailed] = useState(false);
 	const [attempt, setAttempt] = useState(0);
 	const matches = useMemo(() => games && findGames(games, q), [games, q]);
@@ -49,20 +51,21 @@ function Results({ q }: { q: string }) {
 		(!publisher || game.publisher === publisher) && (!year || game.released?.slice(0, 4) === year)
 	), [matches, active, publisher, year]);
 
-	useLayoutEffect(() => setLimit(history.state?.searchLimit ?? pageSize), [q, publisher, year]);
-
-	function showMore() {
-		const searchLimit = limit + pageSize;
-		history.replaceState({ ...history.state, searchLimit }, '');
-		setLimit(searchLimit);
-	}
-
-	function filter(publisher: string, year: string) {
+	function navigate(publisher: string, year: string, nextPage = 1) {
 		const next = new URLSearchParams();
 		if (query.q) next.set('q', query.q);
 		if (publisher) next.set('publisher', publisher);
 		if (year) next.set('year', year);
+		if (nextPage > 1) next.set('page', String(nextPage));
 		route(next.size ? `${path}?${next}` : path, true);
+	}
+
+	function filter(publisher: string, year: string) {
+		navigate(publisher, year);
+	}
+
+	function showMore() {
+		navigate(publisher, year, page + 1);
 	}
 
 	function changeView(next: View) {
