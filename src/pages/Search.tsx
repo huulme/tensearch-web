@@ -247,8 +247,8 @@ function Listing({ item, icon, view, showId }: { item: SearchGame; icon?: string
 	const subtitle = [item.publisher, item.released?.slice(0, 4)].filter(Boolean).join(' · ');
 	return (
 		<a href={gamePath(item.titleId)}
-			class={`flex min-w-0 overflow-hidden rounded-2xl border border-line bg-surface transition hover:border-line-strong hover:bg-surface-hover ${
-				list ? 'items-center gap-3 p-2.5' : 'flex-col motion-safe:hover:-translate-y-0.5'
+			class={`flex min-w-0 overflow-hidden rounded-2xl border border-line bg-surface transition [content-visibility:auto] hover:border-line-strong hover:bg-surface-hover ${
+				list ? 'items-center gap-3 p-2.5 [contain-intrinsic-size:auto_5.25rem]' : 'flex-col [contain-intrinsic-size:auto_21rem] motion-safe:hover:-translate-y-0.5'
 			}`}>
 			<div class={`shrink-0 overflow-hidden bg-surface-hover ${list ? 'size-16 rounded-lg' : 'aspect-square'}`}>
 				{icon && !broken ? (
