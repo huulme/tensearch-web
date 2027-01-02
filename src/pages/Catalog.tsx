@@ -11,7 +11,7 @@ export function Catalog() {
 	return (
 		<section class="mx-auto max-w-5xl py-10">
 			<Breadcrumbs />
-			<h1 class="mt-4 text-3xl font-bold tracking-tight text-ink sm:text-4xl">Nintendo Switch game catalog</h1>
+			<h1 class="mt-4 text-3xl font-bold tracking-tight text-balance text-ink sm:text-4xl">Nintendo Switch game catalog</h1>
 			<p class="mt-3 max-w-3xl text-pretty text-muted">
 				Choose a letter or search by name or title ID. Open a game for release details, updates and DLC.
 			</p>
