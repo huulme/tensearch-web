@@ -1,5 +1,6 @@
 import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { useLocation } from 'preact-iso';
 import { lookupSources, recentSources, rememberSources, type HostSource, type Sources } from '../sources';
 import { donationRequestEvent } from './Donate';
 import { ChevronIcon, WarningIcon } from './Icons';
@@ -12,6 +13,10 @@ const sections = [
 	{ key: 'dlc', label: 'DLC', kind: 'DLC' },
 ] as const;
 type Section = typeof sections[number]['key'];
+
+function tabFromQuery(value: string | undefined): Section | null {
+	return sections.find(({ key }) => key === value)?.key ?? null;
+}
 
 type Lookup = {
 	hosts: Sources;
@@ -62,7 +67,8 @@ function useSources(titleId: string, name: string) {
 
 export function GameSources({ titleId, name }: { titleId: string; name: string }) {
 	const { hosts, checked, total, loading, error, retry } = useSources(titleId, name);
-	const [choice, setChoice] = useState<Section | null>(null);
+	const { path, query, route } = useLocation();
+	const [choice, setChoice] = useState<Section | null>(() => tabFromQuery(query.tab));
 	const container = useRef<HTMLElement>(null);
 	const entries = Object.entries(hosts);
 	const available = entries.filter((entry): entry is [string, HostSource] =>
@@ -95,6 +101,11 @@ export function GameSources({ titleId, name }: { titleId: string; name: string }
 			element.scrollIntoView({ block: 'start' });
 		}
 		setChoice(section);
+		if (section !== tabFromQuery(query.tab)) {
+			const params = new URLSearchParams(query);
+			params.set('tab', section);
+			route(`${path}?${params}`, true);
+		}
 	}
 
 	function navigate(event: JSX.TargetedKeyboardEvent<HTMLButtonElement>, index: number) {
