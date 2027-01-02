@@ -35,7 +35,7 @@ export function Home() {
 					<a
 						key={item.q}
 						href={`/search/${encodeURIComponent(item.q)}`}
-						class="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-medium text-ink transition motion-safe:hover:-translate-y-px hover:border-line-strong hover:bg-surface-hover sm:min-h-9"
+						class="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-medium text-ink transition motion-safe:hover:-translate-y-px hover:border-line-strong hover:bg-surface-hover"
 					>
 						{item.label}
 					</a>
