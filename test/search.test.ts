@@ -21,6 +21,7 @@ const games = [
 	'The Legend of Zelda™: Link’s Awakening',
 	'The Legend of Zelda™: Tears of the Kingdom',
 ].map((name, i) => ({ name, titleId: `0100ABC${i.toString(16).toUpperCase().padStart(6, '0')}000` }));
+const indexRows = games.map(({ titleId, name }) => [titleId, name, null, null]);
 
 test('catalog search ignores punctuation, missing words, word order and accents', () => {
 	for (const [input, expected] of [
@@ -81,7 +82,7 @@ test('catalog storage reuses one validated revision and recovers from corruption
 	let requests = 0;
 	t.mock.method(globalThis, 'fetch', async () => {
 		requests++;
-		return Response.json(games);
+		return Response.json(indexRows);
 	});
 	const cache = {
 		match: async () => entry?.clone(),
@@ -112,7 +113,7 @@ test('artwork is cached separately and a failed or malformed icon response is re
 	const icons = { [games[0]!.titleId]: 'cover.jpg' };
 	let requests = 0;
 	t.mock.method(globalThis, 'fetch', async (path: string) => {
-		if (path === '/search-index.json') return Response.json(games);
+		if (path === '/search-index.json') return Response.json(indexRows);
 		assert.equal(path, '/search-icons.json');
 		requests++;
 		if (requests === 1) return new Response(null, { status: 503 });

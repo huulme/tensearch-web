@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import {
 	catalogPath, gamePath, iconOrigin, searchIconsPath, searchIndexPath,
-	type CatalogGame, type CatalogGroup, type CatalogPageData, type SearchGame,
+	type CatalogGame, type CatalogGroup, type CatalogPageData, type SearchGame, type SearchIndexRow,
 } from '../src/catalog.ts';
 
 const rawBase = 'https://raw.githubusercontent.com/blawar/titledb/master';
@@ -64,21 +64,14 @@ export function buildCatalog(dump: unknown) {
 	if (!dump || typeof dump !== 'object' || Array.isArray(dump)) throw new Error('Expected a TitleDB object');
 
 	const games = new Map<string, CatalogGame>();
-	const excluded = new Set<string>();
 	for (const row of Object.values(dump)) {
 		if (typeof row?.id !== 'string' || typeof row.name !== 'string') continue;
 		const titleId = row.id.toUpperCase();
 		if (!/^[0-9A-F]{13}000$/.test(titleId) || titleId.startsWith('0400') ||
 			row.parentId != null || row.isDemo === true || /\bdemo\b|\bswitch\s*2\b/i.test(row.name)) continue;
 
-		// An ID can have multiple store listings. Exclude the whole game if any name matches.
-		if (/hentai/i.test(row.name.normalize('NFKC'))) {
-			excluded.add(titleId);
-			games.delete(titleId);
-			continue;
-		}
 		const name = text(row.name, 256);
-		if (!name || excluded.has(titleId)) continue;
+		if (!name) continue;
 
 		const url = imageUrl(row.iconUrl);
 		const icon = url?.startsWith(iconOrigin) ? url.slice(iconOrigin.length) : url;
@@ -114,14 +107,47 @@ export function buildCatalog(dump: unknown) {
 	return { pages, index };
 }
 
+// Static game pages are a scarce resource (Cloudflare Pages allows 20,000
+// files), so the most-visited games from Plausible come first and the rest
+// follow in catalog (alphabetical) order.
+export function prerenderOrder(index: SearchGame[], popular: readonly string[]): string[] {
+	const available = new Set(index.map(game => game.titleId));
+	const seen = new Set<string>();
+	const order: string[] = [];
+	for (const id of [...popular, ...index.map(game => game.titleId)]) {
+		const titleId = id.toUpperCase();
+		if (!available.has(titleId) || seen.has(titleId)) continue;
+		seen.add(titleId);
+		order.push(titleId);
+	}
+	return order;
+}
+
+// Details for games without a static page, keyed by title ID. The Pages
+// Function renders them on demand from the shared app shell. Keep the tuple
+// layout in sync with public/_worker.js: [titleId, name, released, publisher,
+// summary, categories, bannerUrl, icon].
+export function fallbackAsset(pages: Record<string, CatalogPageData>, ids: Iterable<string>): string {
+	const records: Record<string, unknown[]> = {};
+	for (const id of ids) {
+		const game = pages[gamePath(id)]?.game;
+		if (!game) continue;
+		records[id] = [game.titleId, game.name, game.released ?? null, game.publisher ?? null,
+			game.summary ?? null, game.categories ?? null, game.bannerUrl ?? null, game.icon ?? null];
+	}
+	return JSON.stringify(records);
+}
+
 // Make names searchable before downloading artwork metadata. Key by title ID
 // so a deployment between the two requests can't attach another game's icon.
 export function searchAssets(index: SearchGame[]) {
 	// Sorting by ID keeps the icon file cacheable when titles are renamed.
 	const icons = index.map(game => [game.titleId, game.icon] as const);
 	icons.sort(([a], [b]) => a.localeCompare(b));
+	const rows: SearchIndexRow[] = index.map(({ titleId, name, released, publisher }) =>
+		[titleId, name, released ?? null, publisher ?? null]);
 	return {
-		[searchIndexPath]: JSON.stringify(index, ['titleId', 'name', 'released', 'publisher']),
+		[searchIndexPath]: JSON.stringify(rows),
 		[searchIconsPath]: JSON.stringify(Object.fromEntries(icons)),
 	};
 }

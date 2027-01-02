@@ -5,21 +5,42 @@ import { createHash } from 'node:crypto';
 import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { catalogPath, searchIconsPath, searchIndexPath, serializePageData } from './src/catalog';
+import {
+	catalogPath, fallbackGamesPath, gamePath, searchIconsPath, searchIndexPath, serializePageData, type CatalogPageData,
+} from './src/catalog';
 import { catalogPagePath } from './src/catalog-data';
 import { siteOrigin } from './src/seo';
-import { loadCatalog, searchAssets } from './scripts/catalog';
+import { fallbackAsset, loadCatalog, prerenderOrder, searchAssets } from './scripts/catalog';
+import { loadPopularGameIds } from './scripts/popularity';
 
 const prerenderScript = fileURLToPath(new URL('./src/prerender.tsx', import.meta.url));
 const snapshotModule = 'virtual:catalog-snapshot';
+// Cloudflare Pages allows 20,000 files per deployment. The remaining budget
+// covers the directory, shell, assets, metadata and the on-demand game data.
+const maxPrerenderedGames = 19_950;
 
 export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> => {
 	const catalog = isPreview ? undefined : await loadCatalog();
-	const snapshot = catalog?.pages ?? {};
+	const pages = catalog?.pages ?? {};
+	// Most-visited game pages from Plausible are prerendered first, then the
+	// rest alphabetically. Games beyond the budget are rendered on demand.
+	const order = catalog ? prerenderOrder(catalog.index, await loadPopularGameIds()) : [];
+	const prerendered = new Set(order.slice(0, maxPrerenderedGames));
+	const onDemand = catalog ? catalog.index.map(game => game.titleId).filter(id => !prerendered.has(id)) : [];
+	// The dev server renders every game from the snapshot; builds only embed the selected pages.
+	const snapshot: Record<string, CatalogPageData> = {};
+	if (catalog && command === 'serve') Object.assign(snapshot, pages);
+	if (catalog && command !== 'serve') {
+		if (pages[catalogPath]) snapshot[catalogPath] = pages[catalogPath]!;
+		for (const id of prerendered) {
+			const page = pages[gamePath(id)];
+			if (page) snapshot[gamePath(id)] = page;
+		}
+	}
 	const assets = searchAssets(catalog?.index ?? []);
 	const version = (json: string) => JSON.stringify(createHash('sha256').update(json).digest('hex').slice(0, 16));
 	const paths = Object.keys(snapshot);
-	if (catalog) console.log(`TitleDB: ${catalog.index.length} games.`);
+	if (catalog) console.log(`TitleDB: ${catalog.index.length} games. Prerendering ${prerendered.size} game pages; ${onDemand.length} rendered on demand.`);
 
 	return {
 		define: {
@@ -80,7 +101,10 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 						for (const [path, source] of Object.entries(assets)) {
 							this.emitFile({ type: 'asset', fileName: path.slice(1), source });
 						}
-						const urls = ['/', ...paths].map(path => `\t<url><loc>${siteOrigin}${path}</loc></url>`).join('\n');
+						if (catalog) {
+							this.emitFile({ type: 'asset', fileName: fallbackGamesPath.slice(1), source: fallbackAsset(pages, onDemand) });
+						}
+						const urls = ['/', ...Object.keys(pages)].map(path => `\t<url><loc>${siteOrigin}${path}</loc></url>`).join('\n');
 						this.emitFile({
 							type: 'asset',
 							fileName: 'sitemap.xml',
@@ -96,7 +120,7 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 					const entries = await readdir(dir, { recursive: true, withFileTypes: true });
 					const files = entries.filter(entry => entry.isFile()).length;
 					console.log(`Build output: ${files} files (Cloudflare Pages free plan: 20,000).`);
-					if (files > 20_000) this.warn('Build exceeds the Cloudflare Pages free plan file limit.');
+					if (files > 20_000) this.error('Build exceeds the Cloudflare Pages 20,000-file free plan limit.');
 				},
 			},
 		],

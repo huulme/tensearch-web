@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildCatalog, searchAssets } from '../scripts/catalog.ts';
+import { buildCatalog, fallbackAsset, prerenderOrder, searchAssets } from '../scripts/catalog.ts';
 import {
 	catalogIcon, catalogPath, gamePath, iconOrigin, parseSearchIndex, searchGames, searchIconsPath,
 	searchIndexPath, serializePageData,
@@ -52,18 +52,42 @@ test('one base-game record feeds the HTML, directory and search index', () => {
 	assert.deepEqual(searchGames(index, id(2).toLowerCase()), [index[0]]);
 });
 
-test('excludes matching names anywhere, regardless of case or duplicate order', () => {
+test('keeps every eligible base game regardless of its name', () => {
 	const { pages, index } = buildCatalog({
 		allowed: { id: id(1), name: 'Allowed' },
 		before: { id: id(2), name: 'First name' },
-		embedded: { id: id(2), name: 'PrefixHeNtAiSuffix' },
+		embedded: { id: id(2), name: 'Other name' },
 		mixed: { id: id(3), name: 'HENTAI Game' },
-		after: { id: id(3), name: 'Alternative' },
 		lower: { id: id(4), name: 'Game hentai' },
 	});
-	assert.deepEqual(Object.keys(pages), [gamePath(id(1)), catalogPath]);
-	assert.deepEqual(index.map(game => game.titleId), [id(1)]);
-	assert.deepEqual(directoryOf(pages).flatMap(group => group.links.map(game => game.titleId)), [id(1)]);
+	assert.deepEqual(index.map(game => game.titleId).sort(), [id(1), id(2), id(3), id(4)]);
+	assert.deepEqual(Object.keys(pages).sort(), [gamePath(id(1)), gamePath(id(2)), gamePath(id(3)), gamePath(id(4)), catalogPath].sort());
+});
+
+test('prerender order is popular first, then alphabetical, without duplicates', () => {
+	const { index } = buildCatalog({
+		alpha: { id: id(1), name: 'Alpha' },
+		beta: { id: id(2), name: 'Beta' },
+		gamma: { id: id(3), name: 'Gamma' },
+		delta: { id: id(4), name: 'Delta' },
+	});
+	const order = prerenderOrder(index, [id(3), id(1).toLowerCase(), '0100FFFFFFFF0000', id(3)]);
+	assert.deepEqual(order, [id(3), id(1), id(2), id(4)]);
+});
+
+test('fallback asset carries every game field in the worker tuple layout', () => {
+	const { pages } = buildCatalog({
+		first: {
+			id: id(1), name: 'Echo', iconUrl: `${iconOrigin}a.jpg`, publisher: 'Studio', releaseDate: 20250201,
+			description: 'Summary', category: ['Action'], bannerUrl: 'https://example.com/b.jpg',
+		},
+		second: { id: id(2), name: 'Sparse' },
+	});
+	const records = JSON.parse(fallbackAsset(pages, [id(2), id(1), '0100FFFFFFFF0000']));
+	assert.deepEqual(records, {
+		[id(2)]: [id(2), 'Sparse', null, null, null, null, null, null],
+		[id(1)]: [id(1), 'Echo', '2025-02-01', 'Studio', 'Summary', ['Action'], 'https://example.com/b.jpg', 'a.jpg'],
+	});
 });
 
 test('search results work before artwork loads and join icons by ID across catalog revisions', () => {
@@ -129,15 +153,19 @@ test('an invalid or empty dump fails the build', () => {
 	assert.throws(() => buildCatalog({}), /no usable games/);
 });
 
-test('search validates rows before caching and keeps separate indexes independent', () => {
-	const game = { titleId: id(1), name: 'Écho™ Quest' };
-	for (const data of [null, [], [null], [game, {}], [{ ...game, name: 2 }], [{ ...game, icon: {} }], [{ ...game, released: 2026 }]]) {
+test('search validates compact rows before caching and keeps separate indexes independent', () => {
+	const row = [id(1), 'Écho™ Quest', null, null] as const;
+	for (const data of [null, [], [null], [row, {}], [[id(1), 2, null, null]], [[id(1), 'Echo']], [[id(1), '  ', null, null]],
+		[[id(1), 'Echo', null, 3]], [[id(1), 'Echo', 2026, null]], [[id(1).toLowerCase(), 'Echo', null, null]]]) {
 		assert.throws(() => parseSearchIndex(data), /invalid search index/);
 	}
-	const games = parseSearchIndex([game]);
-	const other = parseSearchIndex([{ ...game, name: 'Island' }]);
+	const game = { titleId: id(1), name: 'Écho™ Quest' };
+	const games = parseSearchIndex([row]);
+	const other = parseSearchIndex([[id(1), 'Island', '2026-01-02', 'Studio']]);
+	assert.deepEqual(games, [game]);
 	assert.deepEqual(searchGames(games, 'ÉCHO'), [game]);
 	assert.deepEqual(searchGames(games, 'echo quest'), [game]);
+	assert.deepEqual(other, [{ titleId: id(1), name: 'Island', released: '2026-01-02', publisher: 'Studio' }]);
 	assert.deepEqual(searchGames(other, 'echo'), []);
 	assert.deepEqual(searchGames(games, '™'), []);
 	assert.deepEqual(searchGames(games, id(1).toLowerCase()), [game]);

@@ -37,9 +37,9 @@ Guidance and instructions for AI agents and automated contributors working on **
 
 Run `bun run check`, `bun run lint` and `bun test` after making changes. Verify UI changes on the dev server with Browse MCP. Do not use a production build for testing.
 
-The web build and dev server read `US.en.json` directly from `blawar/titledb`. Set `TITLEDB_RAW_BASE` to override the download directory, `TITLEDB_FILE` to use a local dump, or `CATALOG_OFFLINE=1` to read `.catalog/US.en.json`. Preview serves the existing build without downloading data. `VITE_API_ORIGIN=http://127.0.0.1:8787` points source lookups at a local Worker.
+The web build and dev server read `US.en.json` directly from `blawar/titledb`. Set `TITLEDB_RAW_BASE` to override the download directory, `TITLEDB_FILE` to use a local dump, or `CATALOG_OFFLINE=1` to read `.catalog/US.en.json`. Preview serves the existing build without downloading data. `VITE_API_ORIGIN=http://127.0.0.1:8787` points source lookups at a local Worker. The build orders prerendered game pages by Plausible’s public all-time `/game/` page stats (`PLAUSIBLE_API_ORIGIN` and `PLAUSIBLE_SITE_ID` override the defaults; an optional `PLAUSIBLE_API_KEY` switches to the documented Stats API). If the stats can’t be read the order is alphabetical.
 
-`scripts/catalog.ts` builds the game pages, single A–Z directory at `/games/`, search index and sitemap routes from the same set of base games. Exclude updates, DLC, demos, Switch 2 games and any game whose name contains “hentai” (case insensitive). Keep every other eligible title ID, including records with sparse metadata. Check the total file count against Cloudflare Pages’ 20,000-file free-plan limit when changing the output.
+`scripts/catalog.ts` builds the game pages, single A–Z directory at `/games/`, search index and sitemap routes from the same set of base games. Exclude updates, DLC, demos and Switch 2 games. Keep every other eligible title ID, including records with sparse metadata. Cloudflare Pages allows 20,000 files per deployment: the build prerenders at most 19,950 game pages (most-visited via Plausible first, then alphabetical) and writes the remaining games’ details to `/catalog-fallback.json`. `public/_worker.js` renders those games on demand from the `/lookup/` shell with the same metadata as `src/seo.ts`. The build fails if `dist/` exceeds 20,000 files.
 
 The directory includes all game links in the initial HTML. The production build checks that this file stays under 2 MB uncompressed. The browser reuses the rendered directory when navigating back from search.
 
@@ -107,7 +107,7 @@ Always use these semantic classes instead of arbitrary hardcoded hex or default 
   * Banner: `https://wsrv.nl?url=${encodeURIComponent(bannerUrl)}&output=webp&w=1280`
 
 ### Search and source lookup
-1. **Game search:** Load the same-origin `/search-index.json` on the first search. Game links and title ID submissions navigate to `/game/{TITLE_ID}/` to load the generated HTML and embedded metadata.
+1. **Game search:** Load the same-origin `/search-index.json` on the first search. Rows are compact `[titleId, name, released, publisher]` tuples (optional fields are `null`); artwork filenames live in `/search-icons.json`, keyed by title ID. Game links and title ID submissions navigate to `/game/{TITLE_ID}/` to load the generated HTML and embedded metadata.
 2. **Game download links:**
    * Endpoint: `https://api.tensear.ch/search?titleId={titleId}&title={title}` (use `URLSearchParams`)
    * Returns: `{ titleId, hosts: Record<string, HostSource> }`
