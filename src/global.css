@@ -83,6 +83,7 @@
 	body {
 		background-color: var(--color-canvas);
 		color: var(--color-ink);
+		touch-action: manipulation;
 		-webkit-font-smoothing: antialiased;
 		-moz-osx-font-smoothing: grayscale;
 	}
