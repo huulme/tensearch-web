@@ -95,9 +95,9 @@ function Results({ q }: { q: string }) {
 		let cancelled = false;
 		gameIcons.load().then(data => {
 			if (!cancelled) setIcons(data);
-		}).catch(() => { /* Keep the results usable without artwork. */ });
+		}).catch(() => { /* Keep the results usable without artwork; a new query retries. */ });
 		return () => { cancelled = true; };
-	}, [hasResults, icons]);
+	}, [hasResults, icons, q]);
 
 	if (failed) {
 		return (
