@@ -8,6 +8,13 @@ import { ArrowLeftIcon, CheckIcon, ChevronIcon, CopyIcon, SearchIcon } from '../
 import { Status } from '../components/ui';
 import { NotFound } from './_404';
 
+const releaseDateFormat = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+function formatReleaseDate(value: string) {
+	const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value);
+	return Number.isNaN(date.getTime()) ? value : releaseDateFormat.format(date);
+}
+
 export function Game() {
 	const { params } = useRoute();
 	const { back, route } = useLocation();
@@ -88,7 +95,7 @@ function GameHero({ game }: { game: CatalogGame }) {
 					</summary>
 					<div class="space-y-2 px-4 pt-1 pb-4 wrap-anywhere text-muted sm:px-6">
 						{summary && <p class="leading-relaxed text-ink">{summary}</p>}
-						{released && <p>Switch release: <time dateTime={released}>{released}</time></p>}
+						{released && <p>Switch release: <time dateTime={released}>{formatReleaseDate(released)}</time></p>}
 						{!!categories?.length && <p>Genres: {categories.join(', ')}</p>}
 					</div>
 				</details>
