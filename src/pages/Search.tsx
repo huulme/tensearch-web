@@ -239,6 +239,7 @@ function Filters({ games, publisher, year, onChange }: {
 
 function Listing({ item, icon, view, showId }: { item: SearchGame; icon?: string; view: View; showId: boolean }) {
 	const [broken, setBroken] = useState(false);
+	const [loaded, setLoaded] = useState(false);
 	const list = view === 'list';
 	const subtitle = [item.publisher, item.released?.slice(0, 4)].filter(Boolean).join(' · ');
 	return (
@@ -249,7 +250,8 @@ function Listing({ item, icon, view, showId }: { item: SearchGame; icon?: string
 			<div class={`shrink-0 overflow-hidden bg-surface-hover ${list ? 'size-16 rounded-lg' : 'aspect-square'}`}>
 				{icon && !broken ? (
 					<img src={proxiedImage(icon, list ? 128 : 256)} alt="" loading="lazy" decoding="async"
-						onError={() => setBroken(true)} class="size-full object-cover" />
+						onLoad={() => setLoaded(true)} onError={() => setBroken(true)}
+						class={`size-full object-cover transition-opacity duration-200 ${loaded ? 'opacity-100' : 'opacity-0'}`} />
 				) : (
 					<div class="grid size-full place-items-center text-muted"><SearchIcon class="size-7 opacity-40" /></div>
 				)}

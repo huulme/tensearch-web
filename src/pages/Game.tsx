@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'preact/hooks';
+import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { useLocation, useRoute } from 'preact-iso';
 import { catalogIcon, proxiedImage, type CatalogGame } from '../catalog';
 import { CatalogData } from '../catalog-data';
@@ -39,6 +39,15 @@ function GameHero({ game }: { game: CatalogGame }) {
 	const { name, titleId, bannerUrl, publisher, released, summary, categories } = game;
 	const icon = catalogIcon(game);
 	const [failed, setFailed] = useState(false);
+	const [loaded, setLoaded] = useState(false);
+	const iconRef = useRef<HTMLImageElement>(null);
+	useEffect(() => {
+		// A prerendered icon can finish loading before hydration attaches its handlers.
+		const img = iconRef.current;
+		if (!img?.complete) return;
+		if (img.naturalWidth > 0) setLoaded(true);
+		else setFailed(true);
+	}, [game.titleId]);
 	const subtitle = [publisher, released?.slice(0, 4)].filter(Boolean).join(' · ');
 	return (
 		<div class="overflow-hidden rounded-2xl border border-line bg-surface">
@@ -54,7 +63,9 @@ function GameHero({ game }: { game: CatalogGame }) {
 				}`}>
 					<div class="size-16 overflow-hidden rounded-xl bg-surface-hover min-[370px]:size-20 sm:row-span-2 sm:size-28">
 						{icon && !failed ? (
-							<img src={proxiedImage(icon, 256)} alt="" fetchpriority="high" class="size-full object-cover" onError={() => setFailed(true)} />
+							<img ref={iconRef} src={proxiedImage(icon, 256)} alt="" fetchpriority="high"
+								onLoad={() => setLoaded(true)} onError={() => setFailed(true)}
+								class={`size-full object-cover transition-opacity duration-200 ${loaded ? 'opacity-100' : 'opacity-0'}`} />
 						) : (
 							<div class="grid size-full place-items-center text-muted"><SearchIcon class="size-8 opacity-50" /></div>
 						)}
