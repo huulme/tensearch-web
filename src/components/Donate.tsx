@@ -38,7 +38,7 @@ export function Donate({ mode, onClose }: DonateProps) {
 
 	if (mode === 'modal') {
 		return (
-			<Modal open onClose={onClose} dismissOnBackdropOrEscape={false} title={title} footer={actions}>
+			<Modal open onClose={onClose} title={title} footer={actions}>
 				<p class="leading-relaxed">{message}</p>
 			</Modal>
 		);

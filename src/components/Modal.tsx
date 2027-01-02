@@ -5,13 +5,12 @@ import { CloseIcon } from './Icons';
 type ModalProps = {
 	open: boolean;
 	onClose: () => void;
-	dismissOnBackdropOrEscape?: boolean;
 	title: string;
 	children: ComponentChildren;
 	footer?: ComponentChildren;
 };
 
-export function Modal({ open, onClose, dismissOnBackdropOrEscape = true, title, children, footer }: ModalProps) {
+export function Modal({ open, onClose, title, children, footer }: ModalProps) {
 	const dialogRef = useRef<HTMLDialogElement>(null);
 
 	useLayoutEffect(() => {
@@ -40,10 +39,10 @@ export function Modal({ open, onClose, dismissOnBackdropOrEscape = true, title, 
 			class="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none items-end justify-center bg-transparent p-4 text-ink outline-none backdrop:bg-overlay backdrop:backdrop-blur-sm open:flex motion-safe:animate-fade-in sm:items-center"
 			onCancel={e => {
 				e.preventDefault();
-				if (dismissOnBackdropOrEscape) onClose();
+				onClose();
 			}}
 			onClick={e => {
-				if (dismissOnBackdropOrEscape && e.target === e.currentTarget) onClose();
+				if (e.target === e.currentTarget) onClose();
 			}}
 		>
 			<div class="max-h-full w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-surface motion-safe:animate-dialog-in">
