@@ -28,7 +28,7 @@ export function Home() {
 	}, []);
 
 	return (
-		<section class="relative flex flex-col items-center pb-10 text-center motion-safe:animate-rise">
+		<section class="relative flex flex-col items-center pb-10 text-center">
 			<div class="mt-6 flex flex-wrap items-center justify-center gap-2">
 				<span class="mr-1 text-sm text-muted">popular:</span>
 				{POPULAR.map((item) => (

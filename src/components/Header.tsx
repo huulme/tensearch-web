@@ -98,7 +98,7 @@ export function Header() {
 						isHome ? 'pt-14 text-center sm:pt-28' : 'py-2 sm:order-none sm:flex-1 sm:py-0'
 					}`}>
 						{isHome && (
-							<div class="motion-safe:animate-rise">
+							<div>
 								<h1 class="text-5xl font-extrabold tracking-tight text-wordmark sm:text-6xl">tensearch</h1>
 								<p class="mt-4 max-w-xl text-balance text-muted sm:text-lg">
 									Find Nintendo Switch games by name or title ID and check available base game, update, and DLC sources.
