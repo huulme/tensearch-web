@@ -248,7 +248,7 @@ function Listing({ item, icon, view, showId }: { item: SearchGame; icon?: string
 			}`}>
 			<div class={`shrink-0 overflow-hidden bg-surface-hover ${list ? 'size-16 rounded-lg' : 'aspect-square'}`}>
 				{icon && !broken ? (
-					<img src={proxiedImage(icon, 256)} alt="" loading="lazy" decoding="async"
+					<img src={proxiedImage(icon, list ? 128 : 256)} alt="" loading="lazy" decoding="async"
 						onError={() => setBroken(true)} class="size-full object-cover" />
 				) : (
 					<div class="grid size-full place-items-center text-muted"><SearchIcon class="size-7 opacity-40" /></div>
