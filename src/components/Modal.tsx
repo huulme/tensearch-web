@@ -36,7 +36,7 @@ export function Modal({ open, onClose, title, children, footer }: ModalProps) {
 		<dialog
 			ref={dialogRef}
 			aria-label={title}
-			class="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none items-end justify-center bg-transparent p-4 text-ink outline-none backdrop:bg-overlay backdrop:backdrop-blur-sm open:flex motion-safe:animate-fade-in sm:items-center"
+			class="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none items-end justify-center bg-transparent px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-ink outline-none backdrop:bg-overlay backdrop:backdrop-blur-sm open:flex motion-safe:animate-fade-in sm:items-center sm:pb-4"
 			onCancel={e => {
 				e.preventDefault();
 				onClose();
@@ -45,7 +45,7 @@ export function Modal({ open, onClose, title, children, footer }: ModalProps) {
 				if (e.target === e.currentTarget) onClose();
 			}}
 		>
-			<div class="max-h-full w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-surface motion-safe:animate-dialog-in">
+			<div class="max-h-full w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface motion-safe:animate-dialog-in">
 				<div class="flex items-center justify-between gap-4 border-b border-line px-5 py-4">
 					<h2 class="text-lg font-semibold text-ink">{title}</h2>
 					<button
