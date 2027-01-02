@@ -66,12 +66,12 @@ export function SearchBar({ size = 'sm', autoFocus = false, class: className = '
 		}
 		if (q === routeQuery) return;
 
+		// Overlap the first name search with the debounce or navigation. A pasted ID
+		// skips the index entirely, and the results page handles failures and retries.
+		if (!isSearch && !gameIndex.current && !/^[a-f0-9]+$/i.test(q)) {
+			void gameIndex.load().catch(() => { /* Results will retry on mount. */ });
+		}
 		if (live) {
-			// Overlap the first name search with the debounce. A pasted ID skips
-			// the index entirely, and the results page handles failures and retries.
-			if (!isSearch && !gameIndex.current && !/^[a-f0-9]+$/i.test(q)) {
-				void gameIndex.load().catch(() => { /* Results will retry on mount. */ });
-			}
 			timer.current = window.setTimeout(() => searchByName(q, true), 100);
 		} else {
 			searchByName(q, false);

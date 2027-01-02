@@ -1,4 +1,6 @@
+import { useEffect } from 'preact/hooks';
 import { DiscordIcon } from '../components/Icons';
+import { gameIndex } from '../search-index';
 
 const POPULAR = [
 	{ label: 'Mario', q: 'mario' },
@@ -10,6 +12,21 @@ const POPULAR = [
 ];
 
 export function Home() {
+	useEffect(() => {
+		// Warm the search index while the visitor is still on the landing page so
+		// the first search only waits for the local lookup.
+		function warm() {
+			void gameIndex.load().catch(() => { /* Results retry on mount. */ });
+		}
+		const idle = (window as Window & { requestIdleCallback?: typeof requestIdleCallback }).requestIdleCallback;
+		if (!idle) {
+			const timer = window.setTimeout(warm, 500);
+			return () => window.clearTimeout(timer);
+		}
+		const id = idle(warm, { timeout: 2000 });
+		return () => window.cancelIdleCallback(id);
+	}, []);
+
 	return (
 		<section class="relative flex flex-col items-center pb-10 text-center motion-safe:animate-rise">
 			<div class="mt-6 flex flex-wrap items-center justify-center gap-2">
