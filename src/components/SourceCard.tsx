@@ -78,7 +78,7 @@ function Updates({ links }: { links: GameLink[] }) {
 function MirrorList({ links }: { links: GameLink[] }) {
 	return (
 		<ul class="divide-y divide-line">
-			{groupDownloads(links).map(({ key, name, downloads }) => {
+			{groupDownloads(links).map(({ key, name, downloads }, groupIndex) => {
 				// Some mirrors lead through another site. Show the actual destination
 				// before a user opens it, even when a host supplies a friendlier name.
 				const domains = downloads.map(({ url }) => new URL(url).hostname);
@@ -93,10 +93,16 @@ function MirrorList({ links }: { links: GameLink[] }) {
 						<div class="flex max-w-full flex-wrap gap-2">
 							{downloads.map(({ url, label }, i) => {
 								const action = label === 'download' ? 'open' : label;
+								// Keep one accent button per list so the mirrors stay secondary.
+								const primary = groupIndex === 0 && i === 0;
 								return (
 									<a key={url} href={url} target="_blank" rel="noreferrer"
 										aria-label={`${action} · ${title} via ${domains[i]} (opens in a new tab)`}
-										class="inline-flex min-h-11 max-w-full items-center justify-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-hover">
+										class={`inline-flex min-h-11 max-w-full items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${
+											primary
+												? 'bg-accent text-on-accent hover:bg-accent-hover'
+												: 'border border-line bg-surface text-accent-text hover:border-line-strong hover:bg-surface-hover'
+										}`}>
 										{!common && `${domains[i]} · `}{action} <ExternalIcon class="size-4 shrink-0" />
 									</a>
 								);
