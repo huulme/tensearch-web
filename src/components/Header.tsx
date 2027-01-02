@@ -130,6 +130,8 @@ export function Header() {
 							class={iconButton}
 							onClick={() => setSettingsOpen(true)}
 							aria-label="settings"
+							aria-haspopup="dialog"
+							aria-expanded={settingsOpen}
 							title="settings"
 						>
 							<CogIcon class="size-5" />
