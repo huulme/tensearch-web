@@ -115,6 +115,12 @@
 }
 
 @layer components {
+	/* Skip layout and paint for letter groups outside the viewport. */
+	#catalog-directory section {
+		content-visibility: auto;
+		contain-intrinsic-size: auto 1200px;
+	}
+
 	/* Keep repeated link markup small in the static A–Z directory. */
 	.catalog-links {
 		@apply grid gap-x-5 sm:grid-cols-2 lg:grid-cols-3;
