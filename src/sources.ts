@@ -140,6 +140,25 @@ export function recentSources(titleId: string): Sources {
 	return {};
 }
 
+export class LookupError extends Error {
+	// API validation errors describe a specific, safe problem the visitor can act on.
+	readonly fromApi: boolean;
+
+	constructor(message: string, fromApi = false) {
+		super(message);
+		this.name = 'LookupError';
+		this.fromApi = fromApi;
+	}
+}
+
+export function lookupErrorMessage(error: unknown) {
+	if (error instanceof LookupError) {
+		if (error.message === 'the source stream ended early') return 'The connection closed before all sources responded.';
+		if (error.fromApi) return error.message;
+	}
+	return 'Couldn’t finish checking sources. Please try again.';
+}
+
 export async function lookupSources(titleId: string, title: string, signal: AbortSignal, onUpdate: (hosts: Sources, total?: number) => void) {
 	// Symbol-only titles can still be looked up by ID.
 	const params = new URLSearchParams({ titleId, title: normalizeTitle(title) || titleId.toLowerCase() });
@@ -152,7 +171,9 @@ export async function lookupSources(titleId: string, title: string, signal: Abor
 	function receive(body: unknown) {
 		if (signal.aborted) throw signal.reason;
 		if (!response.ok) {
-			throw new Error(isRecord(body) && typeof body.error === 'string' ? body.error : `request failed (${response.status})`);
+			throw isRecord(body) && typeof body.error === 'string'
+				? new LookupError(body.error, true)
+				: new Error(`request failed (${response.status})`);
 		}
 		if (!isRecord(body) || body.titleId !== titleId || !isRecord(body.hosts)) {
 			throw new Error('invalid source response');
@@ -185,6 +206,6 @@ export async function lookupSources(titleId: string, title: string, signal: Abor
 	// A proxy can close a stream on a complete line. Keep the partial results
 	// visible and offer a retry if any advertised provider is missing.
 	if (expected && expected > Object.keys(hosts).length) {
-		throw new Error('the source stream ended early');
+		throw new LookupError('the source stream ended early');
 	}
 }

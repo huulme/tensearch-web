@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { groupDownloads, lookupSources, recentSources, rememberSources, updateVersions, type Sources } from '../src/sources.ts';
+import {
+	groupDownloads, lookupErrorMessage, lookupSources, LookupError, recentSources, rememberSources, updateVersions, type Sources,
+} from '../src/sources.ts';
 
 const titleId = '0100ABC000001000';
 const title = 'Écho’s™ & Quest';
@@ -177,6 +179,20 @@ test('malformed providers and unsafe URLs are isolated in both response formats'
 			D: { base: [], notes: null, error: null },
 		}]);
 	}
+});
+
+test('only specific API errors and an ended stream get their own visitor-facing message', async t => {
+	assert.equal(lookupErrorMessage(new LookupError('Too many searches, please retry', true)), 'Too many searches, please retry');
+	assert.equal(lookupErrorMessage(new LookupError('the source stream ended early')), 'The connection closed before all sources responded.');
+	assert.equal(lookupErrorMessage(new LookupError('empty source response')), 'Couldn’t finish checking sources. Please try again.');
+	assert.equal(lookupErrorMessage(new TypeError('Failed to fetch')), 'Couldn’t finish checking sources. Please try again.');
+	const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ error: 'Too many searches, please retry' }, { status: 503 }));
+	const error = await lookupSources(titleId, title, new AbortController().signal, () => {}).catch((reason: unknown) => reason);
+	assert.ok(error instanceof LookupError && error.fromApi);
+	assert.equal(lookupErrorMessage(error), 'Too many searches, please retry');
+	fetch.mock.mockImplementation(async () => new Response('<h1>Gateway unavailable</h1>', { status: 502 }));
+	const proxy = await lookupSources(titleId, title, new AbortController().signal, () => {}).catch((reason: unknown) => reason);
+	assert.equal(lookupErrorMessage(proxy), 'Couldn’t finish checking sources. Please try again.');
 });
 
 test('empty responses and non-JSON proxy errors stay retryable', async t => {

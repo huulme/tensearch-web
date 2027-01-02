@@ -1,7 +1,7 @@
 import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
-import { lookupSources, recentSources, rememberSources, type HostSource, type Sources } from '../sources';
+import { lookupErrorMessage, lookupSources, recentSources, rememberSources, type HostSource, type Sources } from '../sources';
 import { donationRequestEvent } from './Donate';
 import { ChevronIcon, WarningIcon } from './Icons';
 import { SourceCard } from './SourceCard';
@@ -53,9 +53,7 @@ function useSources(titleId: string, name: string) {
 			if (hasLinks) window.dispatchEvent(new Event(donationRequestEvent));
 		}).catch((error: unknown) => {
 			if (controller.signal.aborted) return;
-			fail(error instanceof Error && error.message === 'the source stream ended early'
-				? 'The connection closed before all sources responded.'
-				: 'Couldn’t finish checking sources. Please try again.');
+			fail(lookupErrorMessage(error));
 		}).finally(() => window.clearTimeout(timer));
 		return () => {
 			window.clearTimeout(timer);
