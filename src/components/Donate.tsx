@@ -1,3 +1,4 @@
+import { useEffect } from 'preact/hooks';
 import { CloseIcon, HeartIcon } from './Icons';
 import { Modal } from './Modal';
 import { buttonGhost, buttonPrimary } from './ui';
@@ -12,6 +13,16 @@ type DonateProps = {
 };
 
 export function Donate({ mode, onClose }: DonateProps) {
+	// Escape dismisses the non-modal prompt unless a modal dialog is already handling it.
+	useEffect(() => {
+		if (mode !== 'prompt') return;
+		function onKeyDown(e: KeyboardEvent) {
+			if (e.key === 'Escape' && !document.querySelector('dialog[open]')) onClose();
+		}
+		window.addEventListener('keydown', onKeyDown);
+		return () => window.removeEventListener('keydown', onKeyDown);
+	}, [mode, onClose]);
+
 	if (!mode) return null;
 
 	const title = 'support tensearch';
@@ -48,6 +59,7 @@ export function Donate({ mode, onClose }: DonateProps) {
 	return (
 		<aside
 			id={donationPanelId}
+			role="dialog"
 			aria-labelledby="donation-panel-title"
 			class="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border border-line-strong bg-surface p-4 motion-safe:animate-rise sm:bottom-6 sm:left-6 sm:right-auto sm:w-96"
 		>

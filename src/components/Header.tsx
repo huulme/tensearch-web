@@ -57,6 +57,8 @@ export function Header() {
 	}
 
 	function openDonation(mode: DonationMode) {
+		// Never interrupt someone who is typing in the search field.
+		if (mode === 'prompt' && document.activeElement instanceof HTMLInputElement && document.activeElement.type === 'search') return;
 		try {
 			const now = Date.now();
 			if (mode === 'prompt') {
