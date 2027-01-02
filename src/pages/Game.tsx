@@ -5,7 +5,7 @@ import { CatalogData } from '../catalog-data';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { GameSources } from '../components/GameSources';
 import { ArrowLeftIcon, CheckIcon, ChevronIcon, CopyIcon, SearchIcon } from '../components/Icons';
-import { Status } from '../components/ui';
+import { Status, noTranslate } from '../components/ui';
 import { NotFound } from './_404';
 
 const releaseDateFormat = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -125,7 +125,7 @@ function CopyChip({ value }: { value: string }) {
 		<>
 			<button type="button" title="copy title ID" aria-label={`Copy title ID ${value}`} onClick={copy}
 				class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-1.5 font-mono text-xs text-ink hover:bg-surface-hover">
-				<span class="select-all">{value}</span>
+				<span class="select-all" {...noTranslate}>{value}</span>
 				{status === 'Copied' ? <CheckIcon class="size-4 text-accent-text" /> : <CopyIcon class="size-4 text-accent-text" />}
 			</button>
 			<span role="status" class="text-xs">{status}</span>

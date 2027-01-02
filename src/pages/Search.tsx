@@ -4,7 +4,7 @@ import { catalogIcon, catalogPath, gamePath, proxiedImage, type SearchGame } fro
 import { findGames } from '../search';
 import { gameIcons, gameIndex } from '../search-index';
 import { FilterIcon, GridIcon, ListIcon, SearchIcon, WarningIcon } from '../components/Icons';
-import { Status, buttonGhost } from '../components/ui';
+import { Status, buttonGhost, noTranslate } from '../components/ui';
 
 const pageSize = 25;
 const grid = 'grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5';
@@ -262,7 +262,7 @@ function Listing({ item, icon, view, showId }: { item: SearchGame; icon?: string
 			<div class={`flex min-w-0 flex-1 flex-col gap-1 wrap-anywhere ${list ? 'pr-1' : 'p-3'}`}>
 				<h2 class="text-sm leading-snug font-semibold text-ink">{item.name}</h2>
 				{subtitle && <p class="mt-auto text-xs text-muted">{subtitle}</p>}
-				{(showId || list) && <p class="font-mono text-xs text-muted">{item.titleId}</p>}
+				{(showId || list) && <p class="font-mono text-xs text-muted" {...noTranslate}>{item.titleId}</p>}
 			</div>
 		</a>
 	);

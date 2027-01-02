@@ -5,6 +5,9 @@ export const buttonPrimary =
 export const buttonGhost =
 	'inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-muted transition-colors hover:bg-surface-hover hover:text-ink';
 
+// Preact types `translate` as a boolean, but the HTML attribute expects "yes" or "no".
+export const noTranslate = { translate: 'no' } as unknown as { translate: boolean };
+
 type StatusProps = {
 	icon: ComponentChildren;
 	title: string;
