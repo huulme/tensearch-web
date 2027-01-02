@@ -144,8 +144,10 @@ export function GameSources({ titleId, name }: { titleId: string; name: string }
 					<div role="progressbar" aria-label="Sources checked" aria-valuemin={0} aria-valuemax={total}
 						aria-valuenow={total ? Math.min(count, total) : undefined}
 						class="@container mt-1 h-1 overflow-hidden rounded-full bg-line">
-						<div class={`h-full rounded-full bg-accent transition-[width] ${total ? '' : 'motion-safe:animate-checking'}`}
-							style={{ width: total ? `${Math.min(1, count / total) * 100}%` : '30%' }} />
+						<div class={`h-full origin-left rounded-full bg-accent transition-transform ${total ? '' : 'motion-safe:animate-checking'}`}
+							style={total
+								? { width: '100%', transform: `scaleX(${Math.min(1, count / total)})` }
+								: { width: '30%' }} />
 					</div>
 				)}
 			</div>
