@@ -1,9 +1,8 @@
 import renderToString from 'preact-render-to-string';
 import snapshot from 'virtual:catalog-snapshot';
 import { App } from './App';
-import { imageProxyOrigin, serializePageData } from './catalog';
+import { serializePageData } from './catalog';
 import { headTags, pageMetadata } from './seo';
-import { apiOrigin } from './sources';
 
 export function prerender({ url }: { url: string }) {
 	const path = url.replace(/\/+$/, '') || '/';
@@ -11,10 +10,6 @@ export function prerender({ url }: { url: string }) {
 	const page = pageMetadata(path, undefined, data);
 	const tags = headTags(page);
 	if (data?.game) {
-		if (data.game.bannerUrl || data.game.icon) {
-			tags.push({ type: 'link', props: { rel: 'preconnect', href: imageProxyOrigin } });
-		}
-		tags.push({ type: 'link', props: { rel: 'preconnect', href: apiOrigin, crossorigin: 'anonymous' } });
 		// The directory already contains every link in the HTML. Only game pages need JSON.
 		tags.push({
 			type: 'script',
