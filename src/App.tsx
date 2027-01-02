@@ -82,7 +82,7 @@ function Site({ initialData }: { initialData?: CatalogPageData }) {
 					skip to content
 				</a>
 				<Header />
-				<main id="main" tabIndex={-1} class="mx-auto w-full max-w-6xl flex-1 px-4 outline-none" aria-busy={loading}>
+				<main id="main" tabIndex={-1} class="mx-auto w-full max-w-6xl flex-1 px-4" aria-busy={loading}>
 					{page.failed ? (
 						<Status icon={<WarningIcon class="size-7" />} title="couldn’t load this page">
 							<button type="button" disabled={loading} class={buttonPrimary} onClick={retry}>try again</button>
