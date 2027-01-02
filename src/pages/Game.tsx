@@ -54,7 +54,7 @@ function GameHero({ game }: { game: CatalogGame }) {
 			<div class="relative">
 				{bannerUrl && (
 					<div class="absolute inset-y-0 right-0 hidden w-2/5 sm:block">
-						<img src={proxiedImage(bannerUrl, 1280)} alt="" width={1280} height={720} loading="lazy" fetchpriority="high" decoding="async" class="size-full object-cover" />
+						<img src={proxiedImage(bannerUrl, 1280)} alt="" width={1280} height={720} fetchpriority="high" decoding="async" class="size-full object-cover" />
 						<div class="absolute inset-0 bg-linear-to-r from-surface via-surface/30 to-transparent" />
 					</div>
 				)}
