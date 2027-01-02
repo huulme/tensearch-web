@@ -139,7 +139,7 @@ export function GameSources({ titleId, name }: { titleId: string; name: string }
 				{loading && (
 					<div role="progressbar" aria-label="Sources checked" aria-valuemin={0} aria-valuemax={total}
 						aria-valuenow={total ? Math.min(count, total) : undefined}
-						class="mt-1 h-1 overflow-hidden rounded-full bg-line">
+						class="@container mt-1 h-1 overflow-hidden rounded-full bg-line">
 						<div class={`h-full rounded-full bg-accent transition-[width] ${total ? '' : 'motion-safe:animate-checking'}`}
 							style={{ width: total ? `${Math.min(1, count / total) * 100}%` : '30%' }} />
 					</div>

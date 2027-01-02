@@ -48,7 +48,7 @@
 
 	@keyframes checking {
 		from { transform: translateX(0); }
-		to { transform: translateX(233%); }
+		to { transform: translateX(calc(100cqw - 100%)); }
 	}
 
 	@keyframes fade-in {
