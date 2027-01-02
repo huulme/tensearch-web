@@ -86,9 +86,9 @@ export function Header() {
 				? 'relative before:absolute before:inset-x-0 before:top-16 before:border-b before:border-line'
 				: 'sticky -top-16 z-40 border-b border-line bg-canvas/95 backdrop-blur-md sm:top-0'}>
 				<div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 px-4">
-					<a href="/" class="flex h-16 shrink-0 items-center gap-2.5 rounded-xl" aria-label="tensearch home">
+					<a href="/" class="group flex h-16 shrink-0 items-center gap-2.5 rounded-xl" aria-label="tensearch home">
 						<Logo class="size-9" />
-						<span class={`text-lg font-bold tracking-tight text-wordmark ${isHome ? '' : 'hidden md:inline'}`}>
+						<span class={`text-lg font-bold tracking-tight text-wordmark transition-colors group-hover:text-accent-text ${isHome ? '' : 'hidden md:inline'}`}>
 							tensearch
 						</span>
 					</a>
