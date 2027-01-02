@@ -77,8 +77,12 @@ function Site({ initialData }: { initialData?: CatalogPageData }) {
 	return (
 		<LocationProvider.ctx.Provider value={page.location}>
 			<CatalogData.Provider value={page.data}>
+				<a href="#main"
+					class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-4 focus:z-50 focus:rounded-lg focus:border focus:border-line-strong focus:bg-surface focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-ink">
+					skip to content
+				</a>
 				<Header />
-				<main class="mx-auto w-full max-w-6xl flex-1 px-4" aria-busy={loading}>
+				<main id="main" tabIndex={-1} class="mx-auto w-full max-w-6xl flex-1 px-4 outline-none" aria-busy={loading}>
 					{page.failed ? (
 						<Status icon={<WarningIcon class="size-7" />} title="couldn’t load this page">
 							<button type="button" disabled={loading} class={buttonPrimary} onClick={retry}>try again</button>
